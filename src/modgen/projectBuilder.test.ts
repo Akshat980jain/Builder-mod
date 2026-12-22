@@ -89,7 +89,7 @@ test('all 3 crafting recipes and Stage A/B worker guide exist in JSON, Patchouli
   assert.ok(workerPatchouli.includes('Nitwits'));
 });
 
-test('bundles GitHub Actions cloud build workflow, Gradle 9.1.0 wrapper, .gitignore, and Gradle speedups', () => {
+test('bundles GitHub Actions cloud build workflow, Gradle 9.5.0 wrapper, .gitignore, and Gradle speedups', () => {
   const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
 
@@ -107,9 +107,9 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.1.0 wrapper, .gitign
 
   const wrapperProps = byPath.get('gradle/wrapper/gradle-wrapper.properties');
   assert.ok(wrapperProps, 'missing gradle/wrapper/gradle-wrapper.properties');
-  assert.ok(wrapperProps.includes('gradle-9.1.0-bin.zip'), 'wrapper must pin Gradle 9.1.0 for Java 25');
+  assert.ok(wrapperProps.includes('gradle-9.5.0-bin.zip'), 'wrapper must pin Gradle 9.5.0 for Loom 1.17.1 & Java 25');
   assert.ok(
-    wrapperProps.includes('distributionSha256Sum=a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806'),
+    wrapperProps.includes('distributionSha256Sum=553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746'),
     'wrapper properties must include verified SHA-256'
   );
 

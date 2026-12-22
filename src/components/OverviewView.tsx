@@ -225,7 +225,7 @@ export function OverviewView({
               <p className="text-sm text-[#535F59] leading-relaxed">
                 The exported{' '}
                 <span className="font-mono-num text-xs text-[#1E2824]">.zip</span> includes the full{' '}
-                <span className="font-mono-num text-xs text-[#1E2824]">Gradle 9.1.0</span> wrapper (
+                <span className="font-mono-num text-xs text-[#1E2824]">Gradle 9.5.0</span> wrapper (
                 <span className="font-mono-num text-xs text-[#1E2824]">gradlew</span>,{' '}
                 <span className="font-mono-num text-xs text-[#1E2824]">.bat</span>,{' '}
                 <span className="font-mono-num text-xs text-[#1E2824]">wrapper.jar</span>,{' '}

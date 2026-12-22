@@ -76,7 +76,7 @@ export function ZipPreviewModal({
               <p className="text-xs text-[#5A6660]">
                 {mode === 'preview'
                   ? `${totalCount} files · ${javaCount} Java classes · ${jsonCount} JSON · ${textureAssets.length} PNG · ${wrapperAssets.length} Gradle wrapper`
-                  : 'Cloud build via GitHub Actions (bundled Gradle 9.1.0 wrapper) or local JDK 25'}
+                  : 'Cloud build via GitHub Actions (bundled Gradle 9.5.0 wrapper) or local JDK 25'}
               </p>
             </div>
           </div>
@@ -120,12 +120,12 @@ export function ZipPreviewModal({
         {/* Body */}
         {mode === 'preview' ? (
           <div className="overflow-y-auto flex-1 divide-y divide-[#EEF2F0]">
-            {/* Bundled Gradle 9.1.0 Wrapper binaries */}
+            {/* Bundled Gradle 9.5.0 Wrapper binaries */}
             {wrapperAssets.length > 0 && (
               <>
                 <div className="px-5 py-2.5 bg-[#F9FBFA]">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64706A]">
-                    Bundled Gradle 9.1.0 Wrapper (Java 25 Ready)
+                    Bundled Gradle 9.5.0 Wrapper (Java 25 &amp; Loom 1.17.1)
                   </p>
                 </div>
                 {wrapperAssets.map((asset) => (
@@ -224,13 +224,13 @@ export function ZipPreviewModal({
             {buildTarget === 'cloud' ? (
               <div className="space-y-4">
                 <p className="leading-relaxed">
-                  The ZIP now bundles the full <strong className="text-[#111815]">Gradle 9.1.0 wrapper</strong> (
+                  The ZIP now bundles the full <strong className="text-[#111815]">Gradle 9.5.0 wrapper</strong> (
                   <span className="font-mono-num text-xs text-[#111815]">gradlew</span>,{' '}
                   <span className="font-mono-num text-xs text-[#111815]">gradlew.bat</span>,{' '}
                   <span className="font-mono-num text-xs text-[#111815]">gradle-wrapper.jar</span>, and{' '}
                   <span className="font-mono-num text-xs text-[#111815]">gradle-wrapper.properties</span>) alongside{' '}
                   <span className="font-mono-num text-xs text-[#111815]">.github/workflows/build.yml</span> configured for{' '}
-                  <strong className="text-[#111815]">JDK 25 (Temurin)</strong>. Gradle 9.1.0 is required because Gradle 8.x and 9.0 do not support running on Java 25.
+                  <strong className="text-[#111815]">JDK 25 (Temurin)</strong>. Gradle 9.5.0 is required by Fabric Loom 1.17.1 and Java 25.
                 </p>
 
                 <ol className="space-y-3.5">
@@ -289,14 +289,14 @@ git push -u origin main`}
             ) : (
               <div className="space-y-4">
                 <p className="leading-relaxed">
-                  Compile locally on your machine with <strong className="text-[#111815]">JDK 25</strong> using the bundled <strong className="text-[#111815]">Gradle 9.1.0 wrapper</strong> (no separate Gradle install required):
+                  Compile locally on your machine with <strong className="text-[#111815]">JDK 25</strong> using the bundled <strong className="text-[#111815]">Gradle 9.5.0 wrapper</strong> (no separate Gradle install required):
                 </p>
 
                 <ol className="space-y-3.5">
                   <li className="space-y-1">
                     <p className="font-semibold text-[#111815]">1. Install JDK 25</p>
                     <p className="text-xs text-[#54605A]">
-                      Install Eclipse Temurin JDK 25 (Gradle 9.1.0 is pre-bundled inside the ZIP because Gradle 8.x/9.0 cannot run on Java 25).
+                      Install Eclipse Temurin JDK 25 (Gradle 9.5.0 is pre-bundled inside the ZIP to satisfy Fabric Loom 1.17.1 and Java 25).
                     </p>
                   </li>
                   <li className="space-y-1">

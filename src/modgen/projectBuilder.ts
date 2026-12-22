@@ -70,11 +70,11 @@ Thumbs.db
       path: 'gradle/wrapper/gradle-wrapper.properties',
       language: 'properties',
       category: 'Gradle & Config',
-      description: 'Pins Gradle 9.1.0 (first Gradle release with native Java 25 JVM support for Minecraft 26.2 + Fabric Loom) with SHA-256 verification.',
+      description: 'Pins Gradle 9.5.0 (required by Fabric Loom 1.17.1 and Java 25 for Minecraft 26.2) with SHA-256 verification.',
       content: `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\\://services.gradle.org/distributions/gradle-9.1.0-bin.zip
-distributionSha256Sum=a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806
+distributionUrl=https\\://services.gradle.org/distributions/gradle-9.5.0-bin.zip
+distributionSha256Sum=553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746
 networkTimeout=10000
 validateDistributionUrl=true
 zipStoreBase=GRADLE_USER_HOME
@@ -225,7 +225,7 @@ This archive is a complete Fabric Gradle project exported from **Foreman's Desk 
 
 ## Option 1: Build in the Cloud with GitHub Actions (Recommended)
 
-A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`** along with the full **Gradle 9.1.0 wrapper** (\`gradlew\`, \`gradlew.bat\`, \`gradle/wrapper/gradle-wrapper.jar\`, and \`gradle/wrapper/gradle-wrapper.properties\`). Because this mod targets **Java ${opts.javaVersion}**, Gradle **9.1.0** is pinned (Gradle 8.x and 9.0 do not support running the Gradle JVM on Java 25).
+A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`** along with the full **Gradle 9.5.0 wrapper** (\`gradlew\`, \`gradlew.bat\`, \`gradle/wrapper/gradle-wrapper.jar\`, and \`gradle/wrapper/gradle-wrapper.properties\`). Because this mod targets **Fabric Loom 1.17.1** and **Java ${opts.javaVersion}**, Gradle **9.5.0** is pinned (Fabric Loom 1.17.1 requires Gradle plugin API 9.5.0+).
 
 1. **Push this extracted folder to a GitHub repository** (public repos get unlimited free Actions minutes; private repos get 2,000 free minutes/month):
    \`\`\`bash
@@ -246,7 +246,7 @@ A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`
 
 ---
 
-## Option 2: Build Locally (JDK ${opts.javaVersion} + Bundled Gradle 9.1.0 Wrapper)
+## Option 2: Build Locally (JDK ${opts.javaVersion} + Bundled Gradle 9.5.0 Wrapper)
 
 \`\`\`bash
 # 1. Extract this ZIP into a clean folder and open a terminal inside it
@@ -687,23 +687,23 @@ export function getBundledBinaryAssets(opts: ModBundleOptions): BinaryAssetEntry
   const assets: BinaryAssetEntry[] = [
     {
       path: 'gradlew',
-      label: 'Unix/Linux Gradle Wrapper Script (Gradle 9.1.0)',
-      sizeNote: '8.4 KB · POSIX sh (+x)',
+      label: 'Unix/Linux Gradle Wrapper Script (Gradle 9.5.0)',
+      sizeNote: '8.5 KB · POSIX sh (+x)',
       sourceUrl: '/gradle-wrapper/gradlew',
       kind: 'wrapper',
       executable: true,
     },
     {
       path: 'gradlew.bat',
-      label: 'Windows Gradle Wrapper Batch Script (Gradle 9.1.0)',
-      sizeNote: '2.8 KB · DOS batch',
+      label: 'Windows Gradle Wrapper Batch Script (Gradle 9.5.0)',
+      sizeNote: '2.7 KB · DOS batch',
       sourceUrl: '/gradle-wrapper/gradlew.bat',
       kind: 'wrapper',
     },
     {
       path: 'gradle/wrapper/gradle-wrapper.jar',
-      label: 'Gradle 9.1.0 Wrapper JAR (SHA-256 verified)',
-      sizeNote: '45 KB · Official binary',
+      label: 'Gradle 9.5.0 Wrapper JAR (SHA-256 verified)',
+      sizeNote: '47 KB · Official binary',
       sourceUrl: '/gradle-wrapper/gradle-wrapper.jar',
       kind: 'wrapper',
     },
