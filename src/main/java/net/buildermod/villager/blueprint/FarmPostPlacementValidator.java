@@ -4,8 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class FarmPostPlacementValidator {
@@ -20,7 +20,7 @@ public final class FarmPostPlacementValidator {
                     BlockState state = level.getBlockState(cursor);
                     if (state.is(Blocks.FARMLAND)) {
                         boolean hydrated = hasNearbyWater(level, cursor);
-                        level.setBlock(cursor, state.setValue(FarmBlock.MOISTURE, hydrated ? 7 : 0), 3);
+                        level.setBlock(cursor, state.setValue(BlockStateProperties.MOISTURE, hydrated ? 7 : 0), 3);
                     } else if (state.getBlock() instanceof CropBlock crop) {
                         level.setBlock(cursor, crop.getStateForAge(0), 3);
                     }

@@ -7,9 +7,7 @@ import net.minecraft.world.entity.player.Inventory;
 
 public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderScreenHandler> {
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        super(handler, inventory, title);
-        this.imageWidth = 196;
-        this.imageHeight = 204;
+        super(handler, inventory, title, 196, 204);
     }
 
     @Override

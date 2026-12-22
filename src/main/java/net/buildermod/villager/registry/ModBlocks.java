@@ -60,10 +60,9 @@ public final class ModBlocks {
     }
 
     public static void grantGuideBookOnce(Player player) {
-        if (player.getTags().contains("builder_guide_granted")) {
+        if (!player.addTag("builder_guide_granted")) {
             return;
         }
-        player.addTag("builder_guide_granted");
         ItemStack book = new ItemStack(BUILDER_GUIDE_BOOK);
         if (!player.getInventory().add(book)) {
             player.drop(book, false);

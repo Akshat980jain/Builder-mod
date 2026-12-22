@@ -162,7 +162,11 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('CreativeModeTabEvents'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
-  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('AbstractContainerScreen'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 196, 204)'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('BlockStateProperties.MOISTURE'));
+  assert.ok(!byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('FarmBlock'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('!player.addTag("builder_guide_granted")'));
+  assert.ok(!byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('getTags()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java')?.includes('addAdditionalSaveData'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java')?.includes('getTextureLocation'));
 });
