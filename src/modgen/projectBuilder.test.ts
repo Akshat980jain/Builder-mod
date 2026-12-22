@@ -177,7 +177,7 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('public void setPlacedBy('));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
-  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 196, 204)'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 176, 226)'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('BlockStateProperties.MOISTURE'));
   assert.ok(!byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('FarmBlock'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('!player.addTag("builder_guide_granted")'));
@@ -203,20 +203,41 @@ test('includes Minecraft 26.2 client item definition JSONs for both blocks and t
   }
 });
 
-test('right-clicking Builder or Leader opens BuildOrderScreen and bundles villager-UV entity textures', () => {
+test('command panel is Leader-only with 27-slot persistent storage, overflow safety, and villager-UV textures', () => {
   const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
 
   const mainMod = byPath.get('src/main/java/net/buildermod/villager/BuilderVillagerMod.java') ?? '';
   assert.ok(mainMod.includes('UseEntityCallback.EVENT.register'));
+  assert.ok(mainMod.includes('if (isBuilder)'));
+  assert.ok(mainMod.includes('Builders take orders from a Foreman'));
   assert.ok(mainMod.includes('openMenu(new ExtendedMenuProvider'));
   assert.ok(mainMod.includes('ModProfessions.LEADER_KEY'));
   assert.ok(mainMod.includes('ModProfessions.BUILDER_KEY'));
 
+  const handler = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreenHandler.java') ?? '';
+  assert.ok(handler.includes('STORAGE_SIZE'));
+  assert.ok(handler.includes('moveItemStackTo(stack, 0, STORAGE_SLOTS, false)'));
+  assert.ok(handler.includes('isStorageFull()'));
+
   const screen = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java') ?? '';
   assert.ok(screen.includes('Check Site'));
-  assert.ok(screen.includes('Deposit Slot'));
+  assert.ok(screen.includes('Foreman Storage:'));
+  assert.ok(screen.includes('Storage FULL (27/27)'));
   assert.ok(screen.includes('ClientPlayNetworking.send'));
+
+  const inv = byPath.get('src/main/java/net/buildermod/villager/state/BuilderInventory.java') ?? '';
+  assert.ok(inv.includes('ContainerHelper.saveAllItems'));
+  assert.ok(inv.includes('ContainerHelper.loadAllItems'));
+  assert.ok(inv.includes('addItemWithOverflow'));
+  assert.ok(inv.includes('dropAll'));
+
+  const leaderData = byPath.get('src/main/java/net/buildermod/villager/state/LeaderData.java') ?? '';
+  assert.ok(leaderData.includes('inventory.writeItems'));
+  assert.ok(leaderData.includes('inventory::readItems'));
+
+  const dispatch = byPath.get('src/main/java/net/buildermod/villager/ai/LeaderDispatchService.java') ?? '';
+  assert.ok(dispatch.includes('ld.inventory.dropAll'));
 
   const binaryAssets = getBundledBinaryAssets(DEFAULT_MOD_OPTIONS);
   const leaderAsset = binaryAssets.find((a) => a.path.endsWith('textures/entity/leader_builder.png'));

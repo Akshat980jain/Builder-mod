@@ -59,7 +59,7 @@ public final class BuilderVillagerMod implements ModInitializer {
             return InteractionResult.PASS;
         });
 
-        // Open the Builder / Foreman interaction panel when right-clicking a Builder or Leader villager
+        // Only the Foreman (Leader) opens the command panel; Builders take orders through a Foreman.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (player.isSpectator() || hand != InteractionHand.MAIN_HAND || !(entity instanceof Villager villager)) {
                 return InteractionResult.PASS;
@@ -69,17 +69,23 @@ public final class BuilderVillagerMod implements ModInitializer {
             if (!isLeader && !isBuilder) {
                 return InteractionResult.PASS;
             }
+            if (isBuilder) {
+                if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.sendSystemMessage(Component.literal(
+                        "Builders take orders from a Foreman. Right-click a Foreman to manage builds and materials."
+                    ));
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 VillagerAccessor accessor = (VillagerAccessor) villager;
-                BuilderInventory targetInv = isLeader
-                    ? accessor.builderMod$getLeaderData().inventory
-                    : accessor.builderMod$getBuilderData().inventory;
-                Component title = Component.literal(isLeader ? "Foreman's Command Panel" : "Builder's Order Panel");
+                BuilderInventory targetInv = accessor.builderMod$getLeaderData().inventory;
+                Component title = Component.literal("Foreman's Command Panel");
                 int entityId = villager.getId();
                 serverPlayer.openMenu(new ExtendedMenuProvider<ModScreenHandlers.OpenPayload>() {
                     @Override
                     public ModScreenHandlers.OpenPayload getScreenOpeningData(ServerPlayer sp) {
-                        return new ModScreenHandlers.OpenPayload(entityId, isLeader);
+                        return new ModScreenHandlers.OpenPayload(entityId, true);
                     }
 
                     @Override
@@ -89,7 +95,7 @@ public final class BuilderVillagerMod implements ModInitializer {
 
                     @Override
                     public AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player p) {
-                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, isLeader);
+                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, true);
                     }
                 });
             }

@@ -30,11 +30,10 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
 
     private int blueprintIndex = 0;
     private int directionIndex = 0;
-    private Button blueprintBtn;
-    private Button facingBtn;
 
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        super(handler, inventory, title, 196, 204);
+        // 176x226 matches vanilla chest alignment (inventoryLabelY = 226 - 94 = 132 sits right above player inv at 142)
+        super(handler, inventory, title, 176, 226);
     }
 
     @Override
@@ -43,18 +42,18 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         int x = this.leftPos;
         int y = this.topPos;
 
-        blueprintBtn = this.addRenderableWidget(
+        this.addRenderableWidget(
             Button.builder(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]), btn -> {
                 blueprintIndex = (blueprintIndex + 1) % BLUEPRINT_IDS.length;
                 btn.setMessage(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]));
-            }).bounds(x + 8, y + 24, 180, 18).build()
+            }).bounds(x + 8, y + 19, 160, 16).build()
         );
 
-        facingBtn = this.addRenderableWidget(
+        this.addRenderableWidget(
             Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
                 directionIndex = (directionIndex + 1) % DIRECTIONS.length;
                 btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
-            }).bounds(x + 8, y + 46, 56, 18).build()
+            }).bounds(x + 8, y + 38, 44, 16).build()
         );
 
         this.addRenderableWidget(
@@ -68,7 +67,7 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                         DIRECTIONS[directionIndex]
                     ));
                 }
-            }).bounds(x + 68, y + 46, 68, 18).build()
+            }).bounds(x + 55, y + 38, 66, 16).build()
         );
 
         this.addRenderableWidget(
@@ -76,7 +75,7 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                 if (this.minecraft != null) {
                     this.minecraft.gui.setScreen(new BuilderGuideScreen());
                 }
-            }).bounds(x + 140, y + 46, 48, 18).build()
+            }).bounds(x + 124, y + 38, 44, 16).build()
         );
     }
 
@@ -92,25 +91,29 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
         graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
 
-        // Role status strip
-        String roleNote = this.menu.isLeader
-            ? "Leader · Crew Cap: 8 Builders"
-            : "Builder · Solo Build Mode";
-        graphics.text(this.font, roleNote, x + 8, y + 70, 0xFF245075, false);
+        // Live storage status header right above the 27-slot Foreman inventory
+        int used = this.menu.getOccupiedSlotCount();
+        boolean full = this.menu.isStorageFull();
+        String storageLabel = full
+            ? "Storage FULL (27/27)"
+            : "Foreman Storage: " + used + "/27";
+        graphics.text(this.font, storageLabel, x + 8, y + 59, full ? 0xFFB23A2A : 0xFF245075, false);
 
-        // Deposit Slot bevel frame (matches slot 0 at x+8, y+84)
-        drawSlotFrame(graphics, x + 7, y + 83);
-        graphics.text(this.font, "Deposit Slot", x + 30, y + 84, 0xFF1D3E5B, false);
-        graphics.text(this.font, "Move materials here", x + 30, y + 94, 0xFF6B6254, false);
-
-        // Player Inventory bevel frames (matches 3x9 at y+120 and hotbar at y+178)
+        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+70)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 119 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 69 + row * 18);
+            }
+        }
+
+        // Player Inventory bevel frames (matches 3x9 at y+142 and hotbar at y+200)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 141 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotFrame(graphics, x + 7 + col * 18, y + 177);
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 199);
         }
     }
 

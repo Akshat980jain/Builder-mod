@@ -38,6 +38,7 @@ public final class LeaderData {
         if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
         if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putBoolean("OrderPaused", orderPaused);
+        inventory.writeItems(tag.child("Inventory"));
     }
 
     public void readData(ValueInput input) {
@@ -47,6 +48,7 @@ public final class LeaderData {
             assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
             activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
             orderPaused = tag.getBooleanOr("OrderPaused", false);
+            tag.child("Inventory").ifPresent(inventory::readItems);
         });
     }
 }

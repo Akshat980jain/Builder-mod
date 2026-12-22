@@ -112,10 +112,11 @@ public final class LeaderDispatchService {
         return zones.size();
     }
 
-    /** Leader death freezes group build, drops reserved unconsumed materials, and unlinks every Builder simultaneously. */
+    /** Leader death freezes group build, drops reserved & stored materials, and unlinks every Builder simultaneously. */
     public static void onLeaderDied(ServerLevel level, Villager leader) {
         LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
         dropReservedPool(level, leader.blockPosition(), ld.reservedPool);
+        ld.inventory.dropAll(level, leader.blockPosition());
         ReservationManager.releaseByOwner(level, leader.getUUID());
 
         for (UUID bId : ld.roster) {

@@ -71,7 +71,7 @@ public final class BuilderVillagerMod implements ModInitializer {
             return InteractionResult.PASS;
         });
 
-        // Open the Builder / Foreman interaction panel when right-clicking a Builder or Leader villager
+        // Only the Foreman (Leader) opens the command panel; Builders take orders through a Foreman.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (player.isSpectator() || hand != InteractionHand.MAIN_HAND || !(entity instanceof Villager villager)) {
                 return InteractionResult.PASS;
@@ -81,17 +81,23 @@ public final class BuilderVillagerMod implements ModInitializer {
             if (!isLeader && !isBuilder) {
                 return InteractionResult.PASS;
             }
+            if (isBuilder) {
+                if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.sendSystemMessage(Component.literal(
+                        "Builders take orders from a Foreman. Right-click a Foreman to manage builds and materials."
+                    ));
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 VillagerAccessor accessor = (VillagerAccessor) villager;
-                BuilderInventory targetInv = isLeader
-                    ? accessor.builderMod$getLeaderData().inventory
-                    : accessor.builderMod$getBuilderData().inventory;
-                Component title = Component.literal(isLeader ? "Foreman's Command Panel" : "Builder's Order Panel");
+                BuilderInventory targetInv = accessor.builderMod$getLeaderData().inventory;
+                Component title = Component.literal("Foreman's Command Panel");
                 int entityId = villager.getId();
                 serverPlayer.openMenu(new ExtendedMenuProvider<ModScreenHandlers.OpenPayload>() {
                     @Override
                     public ModScreenHandlers.OpenPayload getScreenOpeningData(ServerPlayer sp) {
-                        return new ModScreenHandlers.OpenPayload(entityId, isLeader);
+                        return new ModScreenHandlers.OpenPayload(entityId, true);
                     }
 
                     @Override
@@ -101,7 +107,7 @@ public final class BuilderVillagerMod implements ModInitializer {
 
                     @Override
                     public AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player p) {
-                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, isLeader);
+                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, true);
                     }
                 });
             }
@@ -727,23 +733,81 @@ public final class ZoneSplitter {
       description: 'Deposit-slot validation: rejects unneeded materials, allows surplus for required items, caps checklist display at 100%.',
       content: `package ${PKG}.state;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import ${PKG}.blueprint.BlueprintEntry;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class BuilderInventory extends SimpleContainer {
+    public static final int STORAGE_SIZE = 27;
+
     public BuilderInventory() {
-        super(27);
+        super(STORAGE_SIZE);
     }
 
     /** Rejects any item not required by the selected blueprint (Section 3). */
     public boolean canDepositForBlueprint(ItemStack stack, BlueprintEntry blueprint) {
         if (stack.isEmpty() || blueprint == null) return false;
         return blueprint.materialCosts().containsKey(stack.getItem());
+    }
+
+    public int getOccupiedSlotCount() {
+        int used = 0;
+        for (int i = 0; i < getContainerSize(); i++) {
+            if (!getItem(i).isEmpty()) used++;
+        }
+        return used;
+    }
+
+    public boolean isFull() {
+        return getOccupiedSlotCount() >= getContainerSize();
+    }
+
+    /**
+     * Inserts items into matching partial stacks first, then empty slots.
+     * Returns any leftover stack that did not fit so callers can keep or drop overflow safely.
+     */
+    public ItemStack addItemWithOverflow(ItemStack stack) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        return addItem(stack.copy());
+    }
+
+    /** Drops every item currently stored in the 27-slot container and clears it. */
+    public void dropAll(ServerLevel level, BlockPos pos) {
+        for (int i = 0; i < getContainerSize(); i++) {
+            ItemStack s = getItem(i);
+            if (!s.isEmpty()) {
+                level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s.copy()));
+                setItem(i, ItemStack.EMPTY);
+            }
+        }
+        setChanged();
+    }
+
+    public void writeItems(ValueOutput output) {
+        NonNullList<ItemStack> items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+        for (int i = 0; i < getContainerSize(); i++) {
+            items.set(i, getItem(i));
+        }
+        ContainerHelper.saveAllItems(output, items);
+    }
+
+    public void readItems(ValueInput input) {
+        NonNullList<ItemStack> items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input, items);
+        for (int i = 0; i < getContainerSize(); i++) {
+            setItem(i, items.get(i));
+        }
     }
 
     public int countItem(Item item) {
@@ -891,6 +955,7 @@ public final class LeaderData {
         if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
         if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putBoolean("OrderPaused", orderPaused);
+        inventory.writeItems(tag.child("Inventory"));
     }
 
     public void readData(ValueInput input) {
@@ -900,6 +965,7 @@ public final class LeaderData {
             assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
             activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
             orderPaused = tag.getBooleanOr("OrderPaused", false);
+            tag.child("Inventory").ifPresent(inventory::readItems);
         });
     }
 }
@@ -1024,10 +1090,11 @@ public final class LeaderDispatchService {
         return zones.size();
     }
 
-    /** Leader death freezes group build, drops reserved unconsumed materials, and unlinks every Builder simultaneously. */
+    /** Leader death freezes group build, drops reserved & stored materials, and unlinks every Builder simultaneously. */
     public static void onLeaderDied(ServerLevel level, Villager leader) {
         LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
         dropReservedPool(level, leader.blockPosition(), ld.reservedPool);
+        ld.inventory.dropAll(level, leader.blockPosition());
         ReservationManager.releaseByOwner(level, leader.getUUID());
 
         for (UUID bId : ld.roster) {
@@ -1176,6 +1243,9 @@ import ${PKG}.registry.ModScreenHandlers;
 import ${PKG}.state.BuilderInventory;
 
 public final class BuildOrderScreenHandler extends AbstractContainerMenu {
+    public static final int STORAGE_SLOTS = BuilderInventory.STORAGE_SIZE; // 27 slots (3x9)
+    private static final int PLAYER_INV_END = STORAGE_SLOTS + 36;
+
     private final BuilderInventory targetInventory;
     public final int entityId;
     public final boolean isLeader;
@@ -1190,23 +1260,66 @@ public final class BuildOrderScreenHandler extends AbstractContainerMenu {
         this.entityId = entityId;
         this.isLeader = isLeader;
 
-        // Slot 0: Dedicated Deposit Slot (no raw right-click item handing!)
-        this.addSlot(new Slot(targetInventory, 0, 8, 84));
-
-        // Player Inventory
+        // Slots 0..26: Foreman 27-slot Material Storage (3x9)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 120 + row * 18));
+                this.addSlot(new Slot(targetInventory, col + row * 9, 8 + col * 18, 70 + row * 18));
             }
         }
+
+        // Slots 27..53: Player Main Inventory (3x9)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 142 + row * 18));
+            }
+        }
+
+        // Slots 54..62: Player Hotbar (1x9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 178));
+            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 200));
         }
     }
 
+    public int getOccupiedSlotCount() {
+        return targetInventory.getOccupiedSlotCount();
+    }
+
+    public boolean isStorageFull() {
+        return targetInventory.isFull();
+    }
+
     @Override
-    public ItemStack quickMoveStack(Player player, int slot) {
-        return ItemStack.EMPTY;
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = this.slots.get(index);
+        if (slot == null || !slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+
+        if (index < STORAGE_SLOTS) {
+            // Shift-click from Foreman storage -> Player inventory/hotbar
+            if (!this.moveItemStackTo(stack, STORAGE_SLOTS, PLAYER_INV_END, true)) {
+                return ItemStack.EMPTY;
+            }
+        } else {
+            // Shift-click from Player inventory/hotbar -> Foreman storage.
+            // When all 27 slots are full (and no matching stack has room), returns EMPTY safely with zero loss.
+            if (!this.moveItemStackTo(stack, 0, STORAGE_SLOTS, false)) {
+                return ItemStack.EMPTY;
+            }
+        }
+
+        if (stack.isEmpty()) {
+            slot.set(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        if (stack.getCount() == original.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        slot.onTake(player, stack);
+        return original;
     }
 
     @Override
@@ -1253,11 +1366,10 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
 
     private int blueprintIndex = 0;
     private int directionIndex = 0;
-    private Button blueprintBtn;
-    private Button facingBtn;
 
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        super(handler, inventory, title, 196, 204);
+        // 176x226 matches vanilla chest alignment (inventoryLabelY = 226 - 94 = 132 sits right above player inv at 142)
+        super(handler, inventory, title, 176, 226);
     }
 
     @Override
@@ -1266,18 +1378,18 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         int x = this.leftPos;
         int y = this.topPos;
 
-        blueprintBtn = this.addRenderableWidget(
+        this.addRenderableWidget(
             Button.builder(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]), btn -> {
                 blueprintIndex = (blueprintIndex + 1) % BLUEPRINT_IDS.length;
                 btn.setMessage(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]));
-            }).bounds(x + 8, y + 24, 180, 18).build()
+            }).bounds(x + 8, y + 19, 160, 16).build()
         );
 
-        facingBtn = this.addRenderableWidget(
+        this.addRenderableWidget(
             Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
                 directionIndex = (directionIndex + 1) % DIRECTIONS.length;
                 btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
-            }).bounds(x + 8, y + 46, 56, 18).build()
+            }).bounds(x + 8, y + 38, 44, 16).build()
         );
 
         this.addRenderableWidget(
@@ -1291,7 +1403,7 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                         DIRECTIONS[directionIndex]
                     ));
                 }
-            }).bounds(x + 68, y + 46, 68, 18).build()
+            }).bounds(x + 55, y + 38, 66, 16).build()
         );
 
         this.addRenderableWidget(
@@ -1299,7 +1411,7 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                 if (this.minecraft != null) {
                     this.minecraft.gui.setScreen(new BuilderGuideScreen());
                 }
-            }).bounds(x + 140, y + 46, 48, 18).build()
+            }).bounds(x + 124, y + 38, 44, 16).build()
         );
     }
 
@@ -1315,25 +1427,29 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
         graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
 
-        // Role status strip
-        String roleNote = this.menu.isLeader
-            ? "Leader · Crew Cap: 8 Builders"
-            : "Builder · Solo Build Mode";
-        graphics.text(this.font, roleNote, x + 8, y + 70, 0xFF245075, false);
+        // Live storage status header right above the 27-slot Foreman inventory
+        int used = this.menu.getOccupiedSlotCount();
+        boolean full = this.menu.isStorageFull();
+        String storageLabel = full
+            ? "Storage FULL (27/27)"
+            : "Foreman Storage: " + used + "/27";
+        graphics.text(this.font, storageLabel, x + 8, y + 59, full ? 0xFFB23A2A : 0xFF245075, false);
 
-        // Deposit Slot bevel frame (matches slot 0 at x+8, y+84)
-        drawSlotFrame(graphics, x + 7, y + 83);
-        graphics.text(this.font, "Deposit Slot", x + 30, y + 84, 0xFF1D3E5B, false);
-        graphics.text(this.font, "Move materials here", x + 30, y + 94, 0xFF6B6254, false);
-
-        // Player Inventory bevel frames (matches 3x9 at y+120 and hotbar at y+178)
+        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+70)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 119 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 69 + row * 18);
+            }
+        }
+
+        // Player Inventory bevel frames (matches 3x9 at y+142 and hotbar at y+200)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 141 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotFrame(graphics, x + 7 + col * 18, y + 177);
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 199);
         }
     }
 
