@@ -1,8 +1,8 @@
 package net.buildermod.villager.blueprint;
 
-import net.minecraft.item.Item;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import java.util.Map;
 
 public record BlueprintEntry(

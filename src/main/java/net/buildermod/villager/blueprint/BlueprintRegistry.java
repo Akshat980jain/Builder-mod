@@ -1,8 +1,8 @@
 package net.buildermod.villager.blueprint;
 
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 import net.buildermod.villager.BuilderVillagerMod;
 
 import java.util.Collection;

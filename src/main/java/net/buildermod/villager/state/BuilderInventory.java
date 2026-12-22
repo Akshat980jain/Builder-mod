@@ -1,14 +1,14 @@
 package net.buildermod.villager.state;
 
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.buildermod.villager.blueprint.BlueprintEntry;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public class BuilderInventory extends SimpleInventory {
+public class BuilderInventory extends SimpleContainer {
     public BuilderInventory() {
         super(27);
     }
@@ -21,9 +21,9 @@ public class BuilderInventory extends SimpleInventory {
 
     public int countItem(Item item) {
         int total = 0;
-        for (int i = 0; i < size(); i++) {
-            ItemStack s = getStack(i);
-            if (!s.isEmpty() && s.isOf(item)) total += s.getCount();
+        for (int i = 0; i < getContainerSize(); i++) {
+            ItemStack s = getItem(i);
+            if (!s.isEmpty() && s.is(item)) total += s.getCount();
         }
         return total;
     }
@@ -49,17 +49,17 @@ public class BuilderInventory extends SimpleInventory {
         Map<Item, Integer> reserved = new LinkedHashMap<>();
         for (var entry : blueprint.materialCosts().entrySet()) {
             int remaining = entry.getValue();
-            for (int i = 0; i < size() && remaining > 0; i++) {
-                ItemStack s = getStack(i);
-                if (!s.isEmpty() && s.isOf(entry.getKey())) {
+            for (int i = 0; i < getContainerSize() && remaining > 0; i++) {
+                ItemStack s = getItem(i);
+                if (!s.isEmpty() && s.is(entry.getKey())) {
                     int take = Math.min(remaining, s.getCount());
-                    s.decrement(take);
+                    s.shrink(take);
                     remaining -= take;
                 }
             }
             reserved.put(entry.getKey(), entry.getValue() - remaining);
         }
-        markDirty();
+        setChanged();
         return reserved;
     }
 }

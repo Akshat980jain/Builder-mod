@@ -1,24 +1,24 @@
 package net.buildermod.villager.item;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 
 public final class BuilderGuideItem extends Item {
     /** Assigned on the client in BuilderVillagerClient to avoid referencing client classes on servers. */
     public static Runnable clientOpener = () -> {};
 
-    public BuilderGuideItem(Settings settings) {
-        super(settings);
+    public BuilderGuideItem(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        if (world.isClient()) {
+    public InteractionResult use(Level level, Player user, InteractionHand hand) {
+        if (level.isClientSide()) {
             clientOpener.run();
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

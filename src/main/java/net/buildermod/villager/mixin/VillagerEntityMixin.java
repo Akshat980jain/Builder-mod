@@ -1,12 +1,13 @@
 package net.buildermod.villager.mixin;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.passive.MerchantEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,13 +19,13 @@ import net.buildermod.villager.registry.ModProfessions;
 import net.buildermod.villager.state.BuilderData;
 import net.buildermod.villager.state.LeaderData;
 
-@Mixin(VillagerEntity.class)
-public abstract class VillagerEntityMixin extends MerchantEntity implements VillagerAccessor {
+@Mixin(Villager.class)
+public abstract class VillagerEntityMixin extends AbstractVillager implements VillagerAccessor {
     @Unique private final BuilderData builderMod$builderData = new BuilderData();
     @Unique private final LeaderData builderMod$leaderData = new LeaderData();
 
-    protected VillagerEntityMixin(EntityType<? extends MerchantEntity> type, World world) {
-        super(type, world);
+    protected VillagerEntityMixin(EntityType<? extends AbstractVillager> type, Level level) {
+        super(type, level);
     }
 
     @Override public BuilderData builderMod$getBuilderData() { return builderMod$builderData; }
@@ -32,29 +33,29 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
 
     @Inject(method = "<init>*", at = @At("TAIL"))
     private void builderMod$attachGoal(CallbackInfo ci) {
-        this.goalSelector.add(4, new BuilderBuildGoal((VillagerEntity) (Object) this));
+        this.goalSelector.addGoal(4, new BuilderBuildGoal((Villager) (Object) this));
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void builderMod$writeNbt(NbtCompound nbt, CallbackInfo ci) {
-        builderMod$builderData.writeNbt(nbt);
-        builderMod$leaderData.writeNbt(nbt);
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void builderMod$writeData(ValueOutput output, CallbackInfo ci) {
+        builderMod$builderData.writeData(output);
+        builderMod$leaderData.writeData(output);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void builderMod$readNbt(NbtCompound nbt, CallbackInfo ci) {
-        builderMod$builderData.readNbt(nbt);
-        builderMod$leaderData.readNbt(nbt);
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void builderMod$readData(ValueInput input, CallbackInfo ci) {
+        builderMod$builderData.readData(input);
+        builderMod$leaderData.readData(input);
     }
 
-    @Inject(method = "onDeath", at = @At("HEAD"))
-    private void builderMod$onDeath(DamageSource source, CallbackInfo ci) {
-        VillagerEntity self = (VillagerEntity) (Object) this;
-        if (!(self.getWorld() instanceof ServerWorld world)) return;
-        if (self.getVillagerData().profession().matchesKey(ModProfessions.LEADER_KEY)) {
-            LeaderDispatchService.onLeaderDied(world, self);
-        } else if (self.getVillagerData().profession().matchesKey(ModProfessions.BUILDER_KEY)) {
-            LeaderDispatchService.onBuilderDied(world, self);
+    @Inject(method = "die", at = @At("HEAD"))
+    private void builderMod$onDie(DamageSource source, CallbackInfo ci) {
+        Villager self = (Villager) (Object) this;
+        if (!(self.level() instanceof ServerLevel level)) return;
+        if (self.getVillagerData().profession().is(ModProfessions.LEADER_KEY)) {
+            LeaderDispatchService.onLeaderDied(level, self);
+        } else if (self.getVillagerData().profession().is(ModProfessions.BUILDER_KEY)) {
+            LeaderDispatchService.onBuilderDied(level, self);
         }
     }
 }

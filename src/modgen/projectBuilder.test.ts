@@ -142,3 +142,28 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.5.0 wrapper, .gitign
   assert.ok(gitignore.includes('!gradle/wrapper/gradle-wrapper.jar'));
   assert.ok(gitignore.includes('!gradlew'));
 });
+
+test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric API 0.161.2+26.2 APIs (zero Yarn imports)', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const javaFiles = files.filter((f) => f.language === 'java');
+  assert.equal(javaFiles.length, 26, `expected 26 Java files, got ${javaFiles.length}`);
+
+  const yarnPattern =
+    /\b(net\.minecraft\.(block|entity\.(passive|player|damage|ai\.goal)|inventory|item\.(Item|Items|BlockItem|ItemGroup)|nbt|registry|screen|sound|text|util\.(Identifier|ActionResult|Hand|BlockRotation|math)|village|world\.(World|poi))|DrawContext|HandledScreen|ItemGroupEvents|PointOfInterestHelper|ExtendedScreenHandlerType|NbtCompound|NbtList|BlockSoundGroup|PacketCodec|RegistryByteBuf|playC2S|shouldPause)\b/;
+
+  for (const jf of javaFiles) {
+    assert.equal(yarnPattern.test(jf.content), false, `found legacy Yarn reference in ${jf.path}`);
+  }
+
+  const byPath = new Map(javaFiles.map((f) => [f.path, f.content]));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('PoiHelper.register'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('Int2ObjectMaps.emptyMap()'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModScreenHandlers.java')?.includes('ExtendedMenuType'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('CreativeModeTabEvents'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('AbstractContainerScreen'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java')?.includes('addAdditionalSaveData'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java')?.includes('getTextureLocation'));
+});
+

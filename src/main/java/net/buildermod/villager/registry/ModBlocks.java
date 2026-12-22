@@ -1,81 +1,82 @@
 package net.buildermod.villager.registry;
 
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.sound.BlockSoundGroup;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.buildermod.villager.BuilderVillagerMod;
 import net.buildermod.villager.item.BuilderGuideItem;
 
 public final class ModBlocks {
-    public static final RegistryKey<Block> WORKBENCH_KEY =
-        RegistryKey.of(RegistryKeys.BLOCK, BuilderVillagerMod.id("builders_workbench"));
-    public static final RegistryKey<Block> FOREMANS_DESK_KEY =
-        RegistryKey.of(RegistryKeys.BLOCK, BuilderVillagerMod.id("foremans_desk"));
+    public static final ResourceKey<Block> WORKBENCH_KEY =
+        ResourceKey.create(Registries.BLOCK, BuilderVillagerMod.id("builders_workbench"));
+    public static final ResourceKey<Block> FOREMANS_DESK_KEY =
+        ResourceKey.create(Registries.BLOCK, BuilderVillagerMod.id("foremans_desk"));
 
     public static final Block BUILDERS_WORKBENCH = Registry.register(
-        Registries.BLOCK,
+        BuiltInRegistries.BLOCK,
         WORKBENCH_KEY,
-        new Block(AbstractBlock.Settings.copy(Blocks.CRAFTING_TABLE)
-            .registryKey(WORKBENCH_KEY)
+        new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE)
+            .setId(WORKBENCH_KEY)
             .strength(2.5f)
-            .nonOpaque()
-            .sounds(BlockSoundGroup.WOOD))
+            .noOcclusion()
+            .sound(SoundType.WOOD))
     );
 
     public static final Block FOREMANS_DESK = Registry.register(
-        Registries.BLOCK,
+        BuiltInRegistries.BLOCK,
         FOREMANS_DESK_KEY,
-        new Block(AbstractBlock.Settings.copy(Blocks.LECTERN)
-            .registryKey(FOREMANS_DESK_KEY)
+        new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN)
+            .setId(FOREMANS_DESK_KEY)
             .strength(2.8f)
-            .nonOpaque()
-            .sounds(BlockSoundGroup.WOOD))
+            .noOcclusion()
+            .sound(SoundType.WOOD))
     );
 
     public static final Item BUILDERS_WORKBENCH_ITEM = registerBlockItem("builders_workbench", BUILDERS_WORKBENCH);
     public static final Item FOREMANS_DESK_ITEM = registerBlockItem("foremans_desk", FOREMANS_DESK);
 
-    public static final RegistryKey<Item> GUIDE_BOOK_KEY =
-        RegistryKey.of(RegistryKeys.ITEM, BuilderVillagerMod.id("builder_guide"));
+    public static final ResourceKey<Item> GUIDE_BOOK_KEY =
+        ResourceKey.create(Registries.ITEM, BuilderVillagerMod.id("builder_guide"));
     public static final Item BUILDER_GUIDE_BOOK = Registry.register(
-        Registries.ITEM,
+        BuiltInRegistries.ITEM,
         GUIDE_BOOK_KEY,
-        new BuilderGuideItem(new Item.Settings().registryKey(GUIDE_BOOK_KEY).maxCount(1))
+        new BuilderGuideItem(new Item.Properties().setId(GUIDE_BOOK_KEY).stacksTo(1))
     );
 
     private static Item registerBlockItem(String name, Block block) {
-        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, BuilderVillagerMod.id(name));
-        return Registry.register(Registries.ITEM, key, new BlockItem(block, new Item.Settings().registryKey(key)));
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, BuilderVillagerMod.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, new Item.Properties().setId(key)));
     }
 
-    public static void grantGuideBookOnce(PlayerEntity player) {
-        if (player.getCommandTags().contains("builder_guide_granted")) {
+    public static void grantGuideBookOnce(Player player) {
+        if (player.getTags().contains("builder_guide_granted")) {
             return;
         }
-        player.addCommandTag("builder_guide_granted");
+        player.addTag("builder_guide_granted");
         ItemStack book = new ItemStack(BUILDER_GUIDE_BOOK);
-        if (!player.getInventory().insertStack(book)) {
-            player.dropItem(book, false);
+        if (!player.getInventory().add(book)) {
+            player.drop(book, false);
         }
     }
 
     public static void register() {
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.FUNCTIONAL).register(entries -> {
-            entries.add(BUILDERS_WORKBENCH_ITEM);
-            entries.add(FOREMANS_DESK_ITEM);
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
+            output.accept(BUILDERS_WORKBENCH_ITEM);
+            output.accept(FOREMANS_DESK_ITEM);
         });
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> entries.add(BUILDER_GUIDE_BOOK));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output ->
+            output.accept(BUILDER_GUIDE_BOOK)
+        );
     }
 }

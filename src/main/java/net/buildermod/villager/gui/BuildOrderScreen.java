@@ -1,26 +1,27 @@
 package net.buildermod.villager.gui;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 
-public final class BuildOrderScreen extends HandledScreen<BuildOrderScreenHandler> {
-    public BuildOrderScreen(BuildOrderScreenHandler handler, PlayerInventory inventory, Text title) {
+public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderScreenHandler> {
+    public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
-        this.backgroundWidth = 196;
-        this.backgroundHeight = 204;
+        this.imageWidth = 196;
+        this.imageHeight = 204;
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
-        context.fill(this.x, this.y, this.x + this.backgroundWidth, this.y + this.backgroundHeight, 0xFFF4F1EA);
-        context.drawBorder(this.x, this.y, this.backgroundWidth, this.backgroundHeight, 0xFF8B7E68);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(graphics, mouseX, mouseY, delta);
+        graphics.fill(this.leftPos, this.topPos, this.leftPos + this.imageWidth, this.topPos + this.imageHeight, 0xFFF4F1EA);
+        graphics.outline(this.leftPos, this.topPos, this.imageWidth, this.imageHeight, 0xFF8B7E68);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.drawMouseoverTooltip(context, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        this.extractTooltip(graphics, mouseX, mouseY);
     }
 }

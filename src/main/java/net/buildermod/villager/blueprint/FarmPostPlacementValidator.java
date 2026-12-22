@@ -1,37 +1,37 @@
 package net.buildermod.villager.blueprint;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CropBlock;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class FarmPostPlacementValidator {
     private FarmPostPlacementValidator() {}
 
-    public static void validateAndRepair(ServerWorld world, BlockBox box) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        for (int x = box.getMinX(); x <= box.getMaxX(); x++) {
-            for (int y = box.getMinY(); y <= box.getMaxY(); y++) {
-                for (int z = box.getMinZ(); z <= box.getMaxZ(); z++) {
+    public static void validateAndRepair(ServerLevel level, BoundingBox box) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int y = box.minY(); y <= box.maxY(); y++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
                     cursor.set(x, y, z);
-                    BlockState state = world.getBlockState(cursor);
-                    if (state.isOf(Blocks.FARMLAND)) {
-                        boolean hydrated = hasNearbyWater(world, cursor);
-                        world.setBlockState(cursor, state.with(FarmlandBlock.MOISTURE, hydrated ? 7 : 0), 3);
+                    BlockState state = level.getBlockState(cursor);
+                    if (state.is(Blocks.FARMLAND)) {
+                        boolean hydrated = hasNearbyWater(level, cursor);
+                        level.setBlock(cursor, state.setValue(FarmBlock.MOISTURE, hydrated ? 7 : 0), 3);
                     } else if (state.getBlock() instanceof CropBlock crop) {
-                        world.setBlockState(cursor, crop.withAge(0), 3);
+                        level.setBlock(cursor, crop.getStateForAge(0), 3);
                     }
                 }
             }
         }
     }
 
-    private static boolean hasNearbyWater(ServerWorld world, BlockPos center) {
-        for (BlockPos p : BlockPos.iterate(center.add(-4, 0, -4), center.add(4, 1, 4))) {
-            if (world.getBlockState(p).isOf(Blocks.WATER)) {
+    private static boolean hasNearbyWater(ServerLevel level, BlockPos center) {
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-4, 0, -4), center.offset(4, 1, 4))) {
+            if (level.getBlockState(p).is(Blocks.WATER)) {
                 return true;
             }
         }

@@ -1,23 +1,23 @@
 package net.buildermod.villager.gui;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.buildermod.villager.registry.ModScreenHandlers;
 import net.buildermod.villager.state.BuilderInventory;
 
-public final class BuildOrderScreenHandler extends ScreenHandler {
+public final class BuildOrderScreenHandler extends AbstractContainerMenu {
     private final BuilderInventory targetInventory;
     public final int entityId;
     public final boolean isLeader;
 
-    public BuildOrderScreenHandler(int syncId, PlayerInventory playerInv, ModScreenHandlers.OpenPayload payload) {
+    public BuildOrderScreenHandler(int syncId, Inventory playerInv, ModScreenHandlers.OpenPayload payload) {
         this(syncId, playerInv, new BuilderInventory(), payload.entityId(), payload.isLeader());
     }
 
-    public BuildOrderScreenHandler(int syncId, PlayerInventory playerInv, BuilderInventory targetInv, int entityId, boolean isLeader) {
+    public BuildOrderScreenHandler(int syncId, Inventory playerInv, BuilderInventory targetInv, int entityId, boolean isLeader) {
         super(ModScreenHandlers.BUILD_ORDER_HANDLER, syncId);
         this.targetInventory = targetInv;
         this.entityId = entityId;
@@ -38,12 +38,12 @@ public final class BuildOrderScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
+    public ItemStack quickMoveStack(Player player, int slot) {
         return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
+    public boolean stillValid(Player player) {
         return true;
     }
 }

@@ -15,7 +15,8 @@ export function buildJavaFiles(opts: ModBundleOptions): ModFileEntry[] {
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ${PKG}.blueprint.BlueprintRegistry;
@@ -36,7 +37,7 @@ public final class BuilderVillagerMod implements ModInitializer {
     public static final int MAX_BUILD_RETRIES = 4;
 
     public static Identifier id(String path) {
-        return Identifier.of(MOD_ID, path);
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
     @Override
@@ -50,12 +51,12 @@ public final class BuilderVillagerMod implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ReservationManager.clearAll());
 
-        // Auto-grant the Builder Guide Book on first Builder's Workbench placement or interaction
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.BUILDERS_WORKBENCH)) {
+        // Auto-grant the Builder Guide Book on first Builder's Workbench interaction
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            if (!level.isClientSide() && level.getBlockState(hitResult.getBlockPos()).is(ModBlocks.BUILDERS_WORKBENCH)) {
                 ModBlocks.grantGuideBookOnce(player);
             }
-            return net.minecraft.util.ActionResult.PASS;
+            return InteractionResult.PASS;
         });
     }
 }
@@ -65,12 +66,12 @@ public final class BuilderVillagerMod implements ModInitializer {
       path: `${BASE}/BuilderVillagerClient.java`,
       language: 'java',
       category: 'Entrypoints & Registry',
-      description: 'Client entrypoint registering the unified Build-Order Screen and Leader Screen.',
+      description: 'Client entrypoint registering the unified Build-Order Screen and native Builder Guide Book opener.',
       content: `package ${PKG};
 
 import net.fabricmc.api.ClientModInitializer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
 import ${PKG}.gui.BuildOrderScreen;
 import ${PKG}.gui.BuilderGuideScreen;
 import ${PKG}.item.BuilderGuideItem;
@@ -80,8 +81,8 @@ import ${PKG}.registry.ModScreenHandlers;
 public final class BuilderVillagerClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        HandledScreens.register(ModScreenHandlers.BUILD_ORDER_HANDLER, BuildOrderScreen::new);
-        BuilderGuideItem.clientOpener = () -> MinecraftClient.getInstance().setScreen(new BuilderGuideScreen());
+        MenuScreens.register(ModScreenHandlers.BUILD_ORDER_HANDLER, BuildOrderScreen::new);
+        BuilderGuideItem.clientOpener = () -> Minecraft.getInstance().gui.setScreen(new BuilderGuideScreen());
         ModPayloads.registerClient();
     }
 }
@@ -94,83 +95,84 @@ public final class BuilderVillagerClient implements ClientModInitializer {
       description: 'Registers Builder’s Workbench, Foreman’s Desk job-site blocks, and the dedicated Builder Guide Book item.',
       content: `package ${PKG}.registry;
 
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.sound.BlockSoundGroup;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.item.BuilderGuideItem;
 
 public final class ModBlocks {
-    public static final RegistryKey<Block> WORKBENCH_KEY =
-        RegistryKey.of(RegistryKeys.BLOCK, BuilderVillagerMod.id("builders_workbench"));
-    public static final RegistryKey<Block> FOREMANS_DESK_KEY =
-        RegistryKey.of(RegistryKeys.BLOCK, BuilderVillagerMod.id("foremans_desk"));
+    public static final ResourceKey<Block> WORKBENCH_KEY =
+        ResourceKey.create(Registries.BLOCK, BuilderVillagerMod.id("builders_workbench"));
+    public static final ResourceKey<Block> FOREMANS_DESK_KEY =
+        ResourceKey.create(Registries.BLOCK, BuilderVillagerMod.id("foremans_desk"));
 
     public static final Block BUILDERS_WORKBENCH = Registry.register(
-        Registries.BLOCK,
+        BuiltInRegistries.BLOCK,
         WORKBENCH_KEY,
-        new Block(AbstractBlock.Settings.copy(Blocks.CRAFTING_TABLE)
-            .registryKey(WORKBENCH_KEY)
+        new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE)
+            .setId(WORKBENCH_KEY)
             .strength(2.5f)
-            .nonOpaque()
-            .sounds(BlockSoundGroup.WOOD))
+            .noOcclusion()
+            .sound(SoundType.WOOD))
     );
 
     public static final Block FOREMANS_DESK = Registry.register(
-        Registries.BLOCK,
+        BuiltInRegistries.BLOCK,
         FOREMANS_DESK_KEY,
-        new Block(AbstractBlock.Settings.copy(Blocks.LECTERN)
-            .registryKey(FOREMANS_DESK_KEY)
+        new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN)
+            .setId(FOREMANS_DESK_KEY)
             .strength(2.8f)
-            .nonOpaque()
-            .sounds(BlockSoundGroup.WOOD))
+            .noOcclusion()
+            .sound(SoundType.WOOD))
     );
 
     public static final Item BUILDERS_WORKBENCH_ITEM = registerBlockItem("builders_workbench", BUILDERS_WORKBENCH);
     public static final Item FOREMANS_DESK_ITEM = registerBlockItem("foremans_desk", FOREMANS_DESK);
 
-    public static final RegistryKey<Item> GUIDE_BOOK_KEY =
-        RegistryKey.of(RegistryKeys.ITEM, BuilderVillagerMod.id("builder_guide"));
+    public static final ResourceKey<Item> GUIDE_BOOK_KEY =
+        ResourceKey.create(Registries.ITEM, BuilderVillagerMod.id("builder_guide"));
     public static final Item BUILDER_GUIDE_BOOK = Registry.register(
-        Registries.ITEM,
+        BuiltInRegistries.ITEM,
         GUIDE_BOOK_KEY,
-        new BuilderGuideItem(new Item.Settings().registryKey(GUIDE_BOOK_KEY).maxCount(1))
+        new BuilderGuideItem(new Item.Properties().setId(GUIDE_BOOK_KEY).stacksTo(1))
     );
 
     private static Item registerBlockItem(String name, Block block) {
-        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, BuilderVillagerMod.id(name));
-        return Registry.register(Registries.ITEM, key, new BlockItem(block, new Item.Settings().registryKey(key)));
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, BuilderVillagerMod.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, new Item.Properties().setId(key)));
     }
 
-    public static void grantGuideBookOnce(PlayerEntity player) {
-        if (player.getCommandTags().contains("builder_guide_granted")) {
+    public static void grantGuideBookOnce(Player player) {
+        if (player.getTags().contains("builder_guide_granted")) {
             return;
         }
-        player.addCommandTag("builder_guide_granted");
+        player.addTag("builder_guide_granted");
         ItemStack book = new ItemStack(BUILDER_GUIDE_BOOK);
-        if (!player.getInventory().insertStack(book)) {
-            player.dropItem(book, false);
+        if (!player.getInventory().add(book)) {
+            player.drop(book, false);
         }
     }
 
     public static void register() {
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.FUNCTIONAL).register(entries -> {
-            entries.add(BUILDERS_WORKBENCH_ITEM);
-            entries.add(FOREMANS_DESK_ITEM);
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
+            output.accept(BUILDERS_WORKBENCH_ITEM);
+            output.accept(FOREMANS_DESK_ITEM);
         });
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> entries.add(BUILDER_GUIDE_BOOK));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output ->
+            output.accept(BUILDER_GUIDE_BOOK)
+        );
     }
 }
 `,
@@ -183,70 +185,73 @@ public final class ModBlocks {
       content: `package ${PKG}.registry;
 
 import com.google.common.collect.ImmutableSet;
-import net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.village.VillagerProfession;
-import net.minecraft.world.poi.PointOfInterestType;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import ${PKG}.BuilderVillagerMod;
 
 public final class ModProfessions {
-    public static final RegistryKey<PointOfInterestType> BUILDER_POI_KEY =
-        RegistryKey.of(RegistryKeys.POINT_OF_INTEREST_TYPE, BuilderVillagerMod.id("builder_poi"));
-    public static final RegistryKey<PointOfInterestType> LEADER_POI_KEY =
-        RegistryKey.of(RegistryKeys.POINT_OF_INTEREST_TYPE, BuilderVillagerMod.id("leader_poi"));
+    public static final ResourceKey<PoiType> BUILDER_POI_KEY =
+        ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, BuilderVillagerMod.id("builder_poi"));
+    public static final ResourceKey<PoiType> LEADER_POI_KEY =
+        ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, BuilderVillagerMod.id("leader_poi"));
 
-    public static PointOfInterestType BUILDER_POI;
-    public static PointOfInterestType LEADER_POI;
+    public static PoiType BUILDER_POI;
+    public static PoiType LEADER_POI;
 
-    public static final RegistryKey<VillagerProfession> BUILDER_KEY =
-        RegistryKey.of(RegistryKeys.VILLAGER_PROFESSION, BuilderVillagerMod.id("builder"));
-    public static final RegistryKey<VillagerProfession> LEADER_KEY =
-        RegistryKey.of(RegistryKeys.VILLAGER_PROFESSION, BuilderVillagerMod.id("leader"));
+    public static final ResourceKey<VillagerProfession> BUILDER_KEY =
+        ResourceKey.create(Registries.VILLAGER_PROFESSION, BuilderVillagerMod.id("builder"));
+    public static final ResourceKey<VillagerProfession> LEADER_KEY =
+        ResourceKey.create(Registries.VILLAGER_PROFESSION, BuilderVillagerMod.id("leader"));
 
     public static VillagerProfession BUILDER;
     public static VillagerProfession LEADER;
 
     public static void register() {
         // Max claimants = 1, search radius = 48 (vanilla workstation convention)
-        BUILDER_POI = PointOfInterestHelper.register(
+        BUILDER_POI = PoiHelper.register(
             BuilderVillagerMod.id("builder_poi"),
             1, 48,
             ModBlocks.BUILDERS_WORKBENCH
         );
-        LEADER_POI = PointOfInterestHelper.register(
+        LEADER_POI = PoiHelper.register(
             BuilderVillagerMod.id("leader_poi"),
             1, 48,
             ModBlocks.FOREMANS_DESK
         );
 
         BUILDER = Registry.register(
-            Registries.VILLAGER_PROFESSION,
+            BuiltInRegistries.VILLAGER_PROFESSION,
             BUILDER_KEY,
             new VillagerProfession(
-                Text.translatable("entity.minecraft.villager.builder_villager.builder"),
-                entry -> entry.matchesKey(BUILDER_POI_KEY),
-                entry -> entry.matchesKey(BUILDER_POI_KEY),
+                Component.translatable("entity.minecraft.villager.builder_villager.builder"),
+                holder -> holder.is(BUILDER_POI_KEY),
+                holder -> holder.is(BUILDER_POI_KEY),
                 ImmutableSet.of(),
                 ImmutableSet.of(),
-                SoundEvents.ENTITY_VILLAGER_WORK_TOOLSMITH
+                SoundEvents.VILLAGER_WORK_TOOLSMITH,
+                Int2ObjectMaps.emptyMap()
             )
         );
 
         LEADER = Registry.register(
-            Registries.VILLAGER_PROFESSION,
+            BuiltInRegistries.VILLAGER_PROFESSION,
             LEADER_KEY,
             new VillagerProfession(
-                Text.translatable("entity.minecraft.villager.builder_villager.leader"),
-                entry -> entry.matchesKey(LEADER_POI_KEY),
-                entry -> entry.matchesKey(LEADER_POI_KEY),
+                Component.translatable("entity.minecraft.villager.builder_villager.leader"),
+                holder -> holder.is(LEADER_POI_KEY),
+                holder -> holder.is(LEADER_POI_KEY),
                 ImmutableSet.of(),
                 ImmutableSet.of(),
-                SoundEvents.ENTITY_VILLAGER_WORK_CARTOGRAPHER
+                SoundEvents.VILLAGER_WORK_CARTOGRAPHER,
+                Int2ObjectMaps.emptyMap()
             )
         );
     }
@@ -257,35 +262,35 @@ public final class ModProfessions {
       path: `${BASE}/registry/ModScreenHandlers.java`,
       language: 'java',
       category: 'Entrypoints & Registry',
-      description: 'Registers the unified Build-Order ScreenHandler shared by both solo Builders and Leaders.',
+      description: 'Registers the unified Build-Order MenuType shared by both solo Builders and Leaders.',
       content: `package ${PKG}.registry;
 
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.screen.ScreenHandlerType;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.inventory.MenuType;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.gui.BuildOrderScreenHandler;
 
 public final class ModScreenHandlers {
     public record OpenPayload(int entityId, boolean isLeader) {
-        public static final PacketCodec<RegistryByteBuf, OpenPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.VAR_INT, OpenPayload::entityId,
-            PacketCodecs.BOOLEAN, OpenPayload::isLeader,
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, OpenPayload::entityId,
+            ByteBufCodecs.BOOL, OpenPayload::isLeader,
             OpenPayload::new
         );
     }
 
-    public static ScreenHandlerType<BuildOrderScreenHandler> BUILD_ORDER_HANDLER;
+    public static MenuType<BuildOrderScreenHandler> BUILD_ORDER_HANDLER;
 
     public static void register() {
         BUILD_ORDER_HANDLER = Registry.register(
-            Registries.SCREEN_HANDLER,
+            BuiltInRegistries.MENU,
             BuilderVillagerMod.id("build_order"),
-            new ExtendedScreenHandlerType<>(BuildOrderScreenHandler::new, OpenPayload.CODEC)
+            new ExtendedMenuType<>(BuildOrderScreenHandler::new, OpenPayload.STREAM_CODEC)
         );
     }
 }
@@ -322,9 +327,9 @@ public enum BlueprintTier {
       description: 'Immutable Blueprint Registry record with category, tier, footprint, facing, materials, and optional farm flag.',
       content: `package ${PKG}.blueprint;
 
-import net.minecraft.item.Item;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import java.util.Map;
 
 public record BlueprintEntry(
@@ -353,9 +358,9 @@ public record BlueprintEntry(
       description: 'Central data-driven registry holding all 6 buildable structures across Housing, Farms, and Utility.',
       content: `package ${PKG}.blueprint;
 
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 import ${PKG}.BuilderVillagerMod;
 
 import java.util.Collection;
@@ -447,29 +452,29 @@ public final class BlueprintRegistry {
       description: 'Single shared axis-swap & bounding-box helper used by BOTH validation and placement (Flaw 7 fix).',
       content: `package ${PKG}.blueprint;
 
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class RotationHelper {
     private RotationHelper() {}
 
-    public static BlockRotation toBlockRotation(Direction facing) {
+    public static Rotation toRotation(Direction facing) {
         return switch (facing) {
-            case EAST -> BlockRotation.CLOCKWISE_90;
-            case SOUTH -> BlockRotation.CLOCKWISE_180;
-            case WEST -> BlockRotation.COUNTERCLOCKWISE_90;
-            default -> BlockRotation.NONE;
+            case EAST -> Rotation.CLOCKWISE_90;
+            case SOUTH -> Rotation.CLOCKWISE_180;
+            case WEST -> Rotation.COUNTERCLOCKWISE_90;
+            default -> Rotation.NONE;
         };
     }
 
     /** Computes the effective rotation-adjusted footprint box used by validation, zone splitting, and placement. */
-    public static BlockBox computeBoundingBox(BlockPos origin, int width, int length, int height, Direction facing) {
+    public static BoundingBox computeBoundingBox(BlockPos origin, int width, int length, int height, Direction facing) {
         boolean swap = (facing == Direction.EAST || facing == Direction.WEST);
         int effX = swap ? length : width;
         int effZ = swap ? width : length;
-        return new BlockBox(
+        return new BoundingBox(
             origin.getX(),
             origin.getY(),
             origin.getZ(),
@@ -481,11 +486,11 @@ public final class RotationHelper {
 
     public static BlockPos transformLocalOffset(BlockPos origin, int localX, int localY, int localZ, int width, int length, Direction facing) {
         return switch (facing) {
-            case NORTH -> origin.add(localX, localY, localZ);
-            case SOUTH -> origin.add(width - 1 - localX, localY, length - 1 - localZ);
-            case EAST -> origin.add(length - 1 - localZ, localY, localX);
-            case WEST -> origin.add(localZ, localY, width - 1 - localX);
-            default -> origin.add(localX, localY, localZ);
+            case NORTH -> origin.offset(localX, localY, localZ);
+            case SOUTH -> origin.offset(width - 1 - localX, localY, length - 1 - localZ);
+            case EAST -> origin.offset(length - 1 - localZ, localY, localX);
+            case WEST -> origin.offset(localZ, localY, width - 1 - localX);
+            default -> origin.offset(localX, localY, localZ);
         };
     }
 }
@@ -498,38 +503,38 @@ public final class RotationHelper {
       description: 'Validates farmland hydration and normalizes wheat crop growth stages to 0 after farm placement (Section 8).',
       content: `package ${PKG}.blueprint;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CropBlock;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class FarmPostPlacementValidator {
     private FarmPostPlacementValidator() {}
 
-    public static void validateAndRepair(ServerWorld world, BlockBox box) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        for (int x = box.getMinX(); x <= box.getMaxX(); x++) {
-            for (int y = box.getMinY(); y <= box.getMaxY(); y++) {
-                for (int z = box.getMinZ(); z <= box.getMaxZ(); z++) {
+    public static void validateAndRepair(ServerLevel level, BoundingBox box) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int y = box.minY(); y <= box.maxY(); y++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
                     cursor.set(x, y, z);
-                    BlockState state = world.getBlockState(cursor);
-                    if (state.isOf(Blocks.FARMLAND)) {
-                        boolean hydrated = hasNearbyWater(world, cursor);
-                        world.setBlockState(cursor, state.with(FarmlandBlock.MOISTURE, hydrated ? 7 : 0), 3);
+                    BlockState state = level.getBlockState(cursor);
+                    if (state.is(Blocks.FARMLAND)) {
+                        boolean hydrated = hasNearbyWater(level, cursor);
+                        level.setBlock(cursor, state.setValue(FarmBlock.MOISTURE, hydrated ? 7 : 0), 3);
                     } else if (state.getBlock() instanceof CropBlock crop) {
-                        world.setBlockState(cursor, crop.withAge(0), 3);
+                        level.setBlock(cursor, crop.getStateForAge(0), 3);
                     }
                 }
             }
         }
     }
 
-    private static boolean hasNearbyWater(ServerWorld world, BlockPos center) {
-        for (BlockPos p : BlockPos.iterate(center.add(-4, 0, -4), center.add(4, 1, 4))) {
-            if (world.getBlockState(p).isOf(Blocks.WATER)) {
+    private static boolean hasNearbyWater(ServerLevel level, BlockPos center) {
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-4, 0, -4), center.offset(4, 1, 4))) {
+            if (level.getBlockState(p).is(Blocks.WATER)) {
                 return true;
             }
         }
@@ -563,8 +568,8 @@ public enum BuildStateMachine {
       description: 'Server-side world-keyed reservation table preventing overlapping active build footprints (Flaw 3 fix).',
       content: `package ${PKG}.state;
 
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.Map;
 import java.util.Optional;
@@ -572,16 +577,16 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ReservationManager {
-    public record Reservation(UUID orderId, UUID ownerUuid, String ownerName, String blueprintName, BlockBox box) {}
+    public record Reservation(UUID orderId, UUID ownerUuid, String ownerName, String blueprintName, BoundingBox box) {}
 
     private static final Map<String, Map<UUID, Reservation>> BY_WORLD = new ConcurrentHashMap<>();
 
-    private static Map<UUID, Reservation> mapFor(World world) {
-        return BY_WORLD.computeIfAbsent(world.getRegistryKey().getValue().toString(), k -> new ConcurrentHashMap<>());
+    private static Map<UUID, Reservation> mapFor(Level level) {
+        return BY_WORLD.computeIfAbsent(level.dimension().identifier().toString(), k -> new ConcurrentHashMap<>());
     }
 
-    public static Optional<Reservation> findOverlap(World world, BlockBox candidate) {
-        for (Reservation r : mapFor(world).values()) {
+    public static Optional<Reservation> findOverlap(Level level, BoundingBox candidate) {
+        for (Reservation r : mapFor(level).values()) {
             if (r.box().intersects(candidate)) {
                 return Optional.of(r);
             }
@@ -589,16 +594,16 @@ public final class ReservationManager {
         return Optional.empty();
     }
 
-    public static void reserve(World world, Reservation reservation) {
-        mapFor(world).put(reservation.orderId(), reservation);
+    public static void reserve(Level level, Reservation reservation) {
+        mapFor(level).put(reservation.orderId(), reservation);
     }
 
-    public static void releaseByOrder(World world, UUID orderId) {
-        mapFor(world).remove(orderId);
+    public static void releaseByOrder(Level level, UUID orderId) {
+        mapFor(level).remove(orderId);
     }
 
-    public static void releaseByOwner(World world, UUID ownerUuid) {
-        mapFor(world).values().removeIf(r -> r.ownerUuid().equals(ownerUuid));
+    public static void releaseByOwner(Level level, UUID ownerUuid) {
+        mapFor(level).values().removeIf(r -> r.ownerUuid().equals(ownerUuid));
     }
 
     public static void clearAll() {
@@ -614,34 +619,34 @@ public final class ReservationManager {
       description: 'Divides any rotation-adjusted bounding box along its longest horizontal axis into N roughly equal strips.',
       content: `package ${PKG}.state;
 
-import net.minecraft.util.math.BlockBox;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class ZoneSplitter {
     private ZoneSplitter() {}
 
-    public static List<BlockBox> splitLongestAxis(BlockBox box, int workerCount) {
+    public static List<BoundingBox> splitLongestAxis(BoundingBox box, int workerCount) {
         int count = Math.max(1, workerCount);
-        int sizeX = box.getBlockCountX();
-        int sizeZ = box.getBlockCountZ();
+        int sizeX = box.getXSpan();
+        int sizeZ = box.getZSpan();
         boolean alongX = sizeX >= sizeZ;
         int span = alongX ? sizeX : sizeZ;
         int zonesCount = Math.min(count, span);
 
-        List<BlockBox> zones = new ArrayList<>(zonesCount);
+        List<BoundingBox> zones = new ArrayList<>(zonesCount);
         for (int i = 0; i < zonesCount; i++) {
             int start = (i * span) / zonesCount;
             int end = ((i + 1) * span) / zonesCount - 1;
             if (alongX) {
-                zones.add(new BlockBox(
-                    box.getMinX() + start, box.getMinY(), box.getMinZ(),
-                    box.getMinX() + end, box.getMaxY(), box.getMaxZ()
+                zones.add(new BoundingBox(
+                    box.minX() + start, box.minY(), box.minZ(),
+                    box.minX() + end, box.maxY(), box.maxZ()
                 ));
             } else {
-                zones.add(new BlockBox(
-                    box.getMinX(), box.getMinY(), box.getMinZ() + start,
-                    box.getMaxX(), box.getMaxY(), box.getMinZ() + end
+                zones.add(new BoundingBox(
+                    box.minX(), box.minY(), box.minZ() + start,
+                    box.maxX(), box.maxY(), box.minZ() + end
                 ));
             }
         }
@@ -657,15 +662,15 @@ public final class ZoneSplitter {
       description: 'Deposit-slot validation: rejects unneeded materials, allows surplus for required items, caps checklist display at 100%.',
       content: `package ${PKG}.state;
 
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import ${PKG}.blueprint.BlueprintEntry;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public class BuilderInventory extends SimpleInventory {
+public class BuilderInventory extends SimpleContainer {
     public BuilderInventory() {
         super(27);
     }
@@ -678,9 +683,9 @@ public class BuilderInventory extends SimpleInventory {
 
     public int countItem(Item item) {
         int total = 0;
-        for (int i = 0; i < size(); i++) {
-            ItemStack s = getStack(i);
-            if (!s.isEmpty() && s.isOf(item)) total += s.getCount();
+        for (int i = 0; i < getContainerSize(); i++) {
+            ItemStack s = getItem(i);
+            if (!s.isEmpty() && s.is(item)) total += s.getCount();
         }
         return total;
     }
@@ -706,17 +711,17 @@ public class BuilderInventory extends SimpleInventory {
         Map<Item, Integer> reserved = new LinkedHashMap<>();
         for (var entry : blueprint.materialCosts().entrySet()) {
             int remaining = entry.getValue();
-            for (int i = 0; i < size() && remaining > 0; i++) {
-                ItemStack s = getStack(i);
-                if (!s.isEmpty() && s.isOf(entry.getKey())) {
+            for (int i = 0; i < getContainerSize() && remaining > 0; i++) {
+                ItemStack s = getItem(i);
+                if (!s.isEmpty() && s.is(entry.getKey())) {
                     int take = Math.min(remaining, s.getCount());
-                    s.decrement(take);
+                    s.shrink(take);
                     remaining -= take;
                 }
             }
             reserved.put(entry.getKey(), entry.getValue() - remaining);
         }
-        markDirty();
+        setChanged();
         return reserved;
     }
 }
@@ -726,13 +731,15 @@ public class BuilderInventory extends SimpleInventory {
       path: `${BASE}/state/BuilderData.java`,
       language: 'java',
       category: 'Roster & AI',
-      description: 'Per-Builder NBT state: inventory, two-way linkedLeaderUuid, player ownership lock, and Build AI state machine.',
+      description: 'Per-Builder Value I/O state: inventory, two-way linkedLeaderUuid, player ownership lock, and Build AI state machine.',
       content: `package ${PKG}.state;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -741,7 +748,7 @@ public final class BuilderData {
     @Nullable public UUID linkedLeaderUuid = null;
     @Nullable public UUID assignedPlayerUuid = null;
     @Nullable public UUID activeOrderId = null;
-    @Nullable public BlockBox assignedZone = null;
+    @Nullable public BoundingBox assignedZone = null;
     @Nullable public BlockPos targetCenter = null;
     public BuildStateMachine buildState = BuildStateMachine.IDLE;
     public int retryCount = 0;
@@ -751,26 +758,25 @@ public final class BuilderData {
         return buildState == BuildStateMachine.IDLE && activeOrderId == null;
     }
 
-    public void writeNbt(NbtCompound root) {
-        NbtCompound tag = new NbtCompound();
-        if (linkedLeaderUuid != null) tag.putUuid("LinkedLeader", linkedLeaderUuid);
-        if (assignedPlayerUuid != null) tag.putUuid("AssignedPlayer", assignedPlayerUuid);
-        if (activeOrderId != null) tag.putUuid("ActiveOrder", activeOrderId);
+    public void writeData(ValueOutput output) {
+        ValueOutput tag = output.child("BuilderModData");
+        if (linkedLeaderUuid != null) tag.store("LinkedLeader", UUIDUtil.CODEC, linkedLeaderUuid);
+        if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
+        if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putString("BuildState", buildState.name());
         tag.putInt("RetryCount", retryCount);
         tag.putInt("PlacedIndex", placedIndex);
-        root.put("BuilderModData", tag);
     }
 
-    public void readNbt(NbtCompound root) {
-        if (!root.contains("BuilderModData")) return;
-        NbtCompound tag = root.getCompound("BuilderModData").orElse(new NbtCompound());
-        linkedLeaderUuid = tag.getUuid("LinkedLeader").orElse(null);
-        assignedPlayerUuid = tag.getUuid("AssignedPlayer").orElse(null);
-        activeOrderId = tag.getUuid("ActiveOrder").orElse(null);
-        buildState = BuildStateMachine.valueOf(tag.getString("BuildState").orElse("IDLE"));
-        retryCount = tag.getInt("RetryCount").orElse(0);
-        placedIndex = tag.getInt("PlacedIndex").orElse(0);
+    public void readData(ValueInput input) {
+        input.child("BuilderModData").ifPresent(tag -> {
+            linkedLeaderUuid = tag.read("LinkedLeader", UUIDUtil.CODEC).orElse(null);
+            assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
+            activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
+            buildState = BuildStateMachine.valueOf(tag.getStringOr("BuildState", "IDLE"));
+            retryCount = tag.getIntOr("RetryCount", 0);
+            placedIndex = tag.getIntOr("PlacedIndex", 0);
+        });
     }
 }
 `,
@@ -779,13 +785,14 @@ public final class BuilderData {
       path: `${BASE}/state/LeaderData.java`,
       language: 'java',
       category: 'Roster & AI',
-      description: 'Per-Leader NBT state: two-way persistent roster (cap 8), single reserved material pool, active order lock.',
+      description: 'Per-Leader Value I/O state: two-way persistent roster (cap 8), single reserved material pool, active order lock.',
       content: `package ${PKG}.state;
 
-import net.minecraft.item.Item;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 import ${PKG}.BuilderVillagerMod;
 
 import java.util.ArrayList;
@@ -813,32 +820,22 @@ public final class LeaderData {
         return true;
     }
 
-    public void writeNbt(NbtCompound root) {
-        NbtCompound tag = new NbtCompound();
-        NbtList list = new NbtList();
-        for (UUID id : roster) {
-            NbtCompound entry = new NbtCompound();
-            entry.putUuid("Id", id);
-            list.add(entry);
-        }
-        tag.put("Roster", list);
-        if (assignedPlayerUuid != null) tag.putUuid("AssignedPlayer", assignedPlayerUuid);
-        if (activeOrderId != null) tag.putUuid("ActiveOrder", activeOrderId);
+    public void writeData(ValueOutput output) {
+        ValueOutput tag = output.child("LeaderModData");
+        tag.store("Roster", UUIDUtil.CODEC.listOf(), new ArrayList<>(roster));
+        if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
+        if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putBoolean("OrderPaused", orderPaused);
-        root.put("LeaderModData", tag);
     }
 
-    public void readNbt(NbtCompound root) {
-        if (!root.contains("LeaderModData")) return;
-        NbtCompound tag = root.getCompound("LeaderModData").orElse(new NbtCompound());
-        roster.clear();
-        NbtList list = tag.getList("Roster").orElse(new NbtList());
-        for (int i = 0; i < list.size(); i++) {
-            list.getCompound(i).flatMap(c -> c.getUuid("Id")).ifPresent(roster::add);
-        }
-        assignedPlayerUuid = tag.getUuid("AssignedPlayer").orElse(null);
-        activeOrderId = tag.getUuid("ActiveOrder").orElse(null);
-        orderPaused = tag.getBoolean("OrderPaused").orElse(false);
+    public void readData(ValueInput input) {
+        input.child("LeaderModData").ifPresent(tag -> {
+            roster.clear();
+            tag.read("Roster", UUIDUtil.CODEC.listOf()).ifPresent(roster::addAll);
+            assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
+            activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
+            orderPaused = tag.getBooleanOr("OrderPaused", false);
+        });
     }
 }
 `,
@@ -850,12 +847,13 @@ public final class LeaderData {
       description: 'Recruit exclusivity, Dismiss, closest-first report-to-site dispatch, worker death, and Leader death freeze/refund/unlink.',
       content: `package ${PKG}.ai;
 
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.blueprint.BlueprintEntry;
 import ${PKG}.mixin.VillagerAccessor;
@@ -864,44 +862,45 @@ import ${PKG}.state.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class LeaderDispatchService {
     private LeaderDispatchService() {}
 
-    public static String tryRecruit(VillagerEntity leader, VillagerEntity targetBuilder) {
+    public static String tryRecruit(Villager leader, Villager targetBuilder) {
         LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
         BuilderData bd = ((VillagerAccessor) targetBuilder).builderMod$getBuilderData();
 
         if (!ld.canRecruit()) {
             return "Roster full (" + BuilderVillagerMod.ROSTER_CAP + "/" + BuilderVillagerMod.ROSTER_CAP + ").";
         }
-        if (bd.linkedLeaderUuid != null && !bd.linkedLeaderUuid.equals(leader.getUuid())) {
+        if (bd.linkedLeaderUuid != null && !bd.linkedLeaderUuid.equals(leader.getUUID())) {
             return "Already working for another foreman.";
         }
-        if (ld.roster.contains(targetBuilder.getUuid())) {
+        if (ld.roster.contains(targetBuilder.getUUID())) {
             return "Already on this foreman's roster.";
         }
-        ld.roster.add(targetBuilder.getUuid());
-        bd.linkedLeaderUuid = leader.getUuid();
+        ld.roster.add(targetBuilder.getUUID());
+        bd.linkedLeaderUuid = leader.getUUID();
         return null; // success
     }
 
-    public static void dismiss(VillagerEntity leader, VillagerEntity targetBuilder) {
+    public static void dismiss(Villager leader, Villager targetBuilder) {
         LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
         BuilderData bd = ((VillagerAccessor) targetBuilder).builderMod$getBuilderData();
-        ld.roster.remove(targetBuilder.getUuid());
-        if (leader.getUuid().equals(bd.linkedLeaderUuid)) {
+        ld.roster.remove(targetBuilder.getUUID());
+        if (leader.getUUID().equals(bd.linkedLeaderUuid)) {
             bd.linkedLeaderUuid = null;
         }
     }
 
     /** Dispatches up to recommendedWorkers closest idle linked Builders within travel range & loaded chunks. */
     public static int dispatchGroupBuild(
-        ServerWorld world,
-        VillagerEntity leader,
+        ServerLevel level,
+        Villager leader,
         BlueprintEntry blueprint,
-        BlockBox fullBox,
+        BoundingBox fullBox,
         UUID orderId,
         UUID playerUuid,
         boolean creative
@@ -912,26 +911,26 @@ public final class LeaderDispatchService {
         }
 
         BlockPos center = fullBox.getCenter();
-        List<VillagerEntity> candidates = new ArrayList<>();
+        List<Villager> candidates = new ArrayList<>();
         for (UUID bId : ld.roster) {
-            if (!(world.getEntity(bId) instanceof VillagerEntity builder)) continue; // unloaded chunk -> skipped
+            if (!(level.getEntity(bId) instanceof Villager builder)) continue; // unloaded chunk -> skipped
             if (!builder.isAlive()) continue;
             BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
             if (!bd.isIdle()) continue;
-            double dist = Math.sqrt(builder.squaredDistanceTo(center.getX(), center.getY(), center.getZ()));
+            double dist = Math.sqrt(builder.distanceToSqr(center.getX(), center.getY(), center.getZ()));
             if (dist > BuilderVillagerMod.MAX_WORKER_TRAVEL_RANGE) continue; // out of range -> skipped
             candidates.add(builder);
         }
 
         candidates.sort(Comparator.comparingDouble(
-            v -> v.squaredDistanceTo(center.getX(), center.getY(), center.getZ())
+            v -> v.distanceToSqr(center.getX(), center.getY(), center.getZ())
         ));
 
         int take = Math.min(candidates.size(), blueprint.recommendedWorkers());
         if (take == 0) return 0;
 
-        List<VillagerEntity> chosen = candidates.subList(0, take);
-        List<BlockBox> zones = ZoneSplitter.splitLongestAxis(fullBox, chosen.size());
+        List<Villager> chosen = candidates.subList(0, take);
+        List<BoundingBox> zones = ZoneSplitter.splitLongestAxis(fullBox, chosen.size());
 
         if (!creative) {
             ld.reservedPool.clear();
@@ -941,13 +940,13 @@ public final class LeaderDispatchService {
         ld.assignedPlayerUuid = playerUuid;
         ld.orderPaused = false;
 
-        ReservationManager.reserve(world, new ReservationManager.Reservation(
-            orderId, leader.getUuid(), leader.getName().getString(), blueprint.displayName(), fullBox
+        ReservationManager.reserve(level, new ReservationManager.Reservation(
+            orderId, leader.getUUID(), leader.getName().getString(), blueprint.displayName(), fullBox
         ));
 
         for (int i = 0; i < zones.size(); i++) {
-            VillagerEntity worker = chosen.get(i);
-            BlockBox zone = zones.get(i);
+            Villager worker = chosen.get(i);
+            BoundingBox zone = zones.get(i);
             BuilderData bd = ((VillagerAccessor) worker).builderMod$getBuilderData();
             bd.activeOrderId = orderId;
             bd.assignedZone = zone;
@@ -955,19 +954,19 @@ public final class LeaderDispatchService {
             bd.assignedPlayerUuid = playerUuid;
             bd.buildState = BuildStateMachine.TRAVELING;
             bd.retryCount = 0;
-            worker.getNavigation().startMovingTo(zone.getCenter().getX(), zone.getCenter().getY(), zone.getCenter().getZ(), 0.72);
+            worker.getNavigation().moveTo(zone.getCenter().getX(), zone.getCenter().getY(), zone.getCenter().getZ(), 0.72);
         }
         return zones.size();
     }
 
     /** Leader death freezes group build, drops reserved unconsumed materials, and unlinks every Builder simultaneously. */
-    public static void onLeaderDied(ServerWorld world, VillagerEntity leader) {
+    public static void onLeaderDied(ServerLevel level, Villager leader) {
         LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
-        dropReservedPool(world, leader.getBlockPos(), ld.reservedPool);
-        ReservationManager.releaseByOwner(world, leader.getUuid());
+        dropReservedPool(level, leader.blockPosition(), ld.reservedPool);
+        ReservationManager.releaseByOwner(level, leader.getUUID());
 
         for (UUID bId : ld.roster) {
-            if (world.getEntity(bId) instanceof VillagerEntity builder) {
+            if (level.getEntity(bId) instanceof Villager builder) {
                 BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
                 bd.linkedLeaderUuid = null;
                 if (ld.activeOrderId != null && ld.activeOrderId.equals(bd.activeOrderId)) {
@@ -985,13 +984,13 @@ public final class LeaderDispatchService {
     }
 
     /** Builder death: leaves partial structure intact, drops unconsumed solo materials, releases reservation, unlinks from Leader. */
-    public static void onBuilderDied(ServerWorld world, VillagerEntity builder) {
+    public static void onBuilderDied(ServerLevel level, Villager builder) {
         BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
         if (bd.linkedLeaderUuid == null) {
-            ReservationManager.releaseByOwner(world, builder.getUuid());
-        } else if (world.getEntity(bd.linkedLeaderUuid) instanceof VillagerEntity leader) {
+            ReservationManager.releaseByOwner(level, builder.getUUID());
+        } else if (level.getEntity(bd.linkedLeaderUuid) instanceof Villager leader) {
             LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
-            ld.roster.remove(builder.getUuid());
+            ld.roster.remove(builder.getUUID());
         }
         bd.linkedLeaderUuid = null;
         bd.activeOrderId = null;
@@ -1001,12 +1000,12 @@ public final class LeaderDispatchService {
         bd.buildState = BuildStateMachine.ABANDONED;
     }
 
-    public static void dropReservedPool(ServerWorld world, BlockPos pos, java.util.Map<net.minecraft.item.Item, Integer> pool) {
+    public static void dropReservedPool(ServerLevel level, BlockPos pos, Map<Item, Integer> pool) {
         for (var e : pool.entrySet()) {
             int count = e.getValue();
             while (count > 0) {
                 int stack = Math.min(64, count);
-                world.spawnEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(e.getKey(), stack)));
+                level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(e.getKey(), stack)));
                 count -= stack;
             }
         }
@@ -1022,9 +1021,10 @@ public final class LeaderDispatchService {
       description: 'Tick-batched, interruption-safe Build AI Goal using explicit states (Traveling → Building → Blocked → Retrying → Complete/Abandoned).',
       content: `package ${PKG}.ai;
 
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.npc.villager.Villager;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.mixin.VillagerAccessor;
 import ${PKG}.state.BuildStateMachine;
@@ -1033,46 +1033,46 @@ import ${PKG}.state.BuilderData;
 import java.util.EnumSet;
 
 public final class BuilderBuildGoal extends Goal {
-    private final VillagerEntity villager;
+    private final Villager villager;
     private int blockedTicks = 0;
 
-    public BuilderBuildGoal(VillagerEntity villager) {
+    public BuilderBuildGoal(Villager villager) {
         this.villager = villager;
-        this.setControls(EnumSet.of(Control.MOVE, Control.LOOK));
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     @Override
-    public boolean canStart() {
+    public boolean canUse() {
         BuilderData bd = ((VillagerAccessor) villager).builderMod$getBuilderData();
         return bd.activeOrderId != null && bd.buildState != BuildStateMachine.IDLE && bd.buildState != BuildStateMachine.COMPLETE;
     }
 
     @Override
     public void tick() {
-        if (!(villager.getWorld() instanceof ServerWorld world)) return;
+        if (!(villager.level() instanceof ServerLevel)) return;
         BuilderData bd = ((VillagerAccessor) villager).builderMod$getBuilderData();
         if (bd.targetCenter == null) return;
 
         switch (bd.buildState) {
             case TRAVELING -> {
-                if (villager.squaredDistanceTo(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ()) <= 9.0) {
+                if (villager.distanceToSqr(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ()) <= 9.0) {
                     bd.buildState = BuildStateMachine.BUILDING;
-                } else if (villager.getNavigation().isIdle()) {
-                    villager.getNavigation().startMovingTo(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ(), 0.72);
+                } else if (villager.getNavigation().isDone()) {
+                    villager.getNavigation().moveTo(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ(), 0.72);
                 }
             }
             case BUILDING -> {
                 // Place BuilderVillagerMod.BLOCKS_PER_TICK blocks per tick inside bd.assignedZone,
                 // drawing incrementally from the Leader's reservedPool (group) or personal pool (solo).
                 // Upon finishing bd.assignedZone, set COMPLETE and clear activeOrderId.
-                // Run FarmPostPlacementValidator.validateAndRepair(world, fullBox) for farm blueprints.
+                // Run FarmPostPlacementValidator.validateAndRepair(level, fullBox) for farm blueprints.
                 if (bd.assignedZone == null) {
                     bd.buildState = BuildStateMachine.COMPLETE;
                     return;
                 }
                 int batch = BuilderVillagerMod.BLOCKS_PER_TICK;
                 bd.placedIndex += batch;
-                villager.swingHand(villager.getActiveHand());
+                villager.swing(InteractionHand.MAIN_HAND);
             }
             case BLOCKED -> {
                 if (++blockedTicks >= 20) {
@@ -1099,27 +1099,27 @@ public final class BuilderBuildGoal extends Goal {
       path: `${BASE}/gui/BuildOrderScreenHandler.java`,
       language: 'java',
       category: 'GUI & Networking',
-      description: 'Unified ScreenHandler backing the deposit slot and live checklist sync for both Builders and Leaders.',
+      description: 'Unified AbstractContainerMenu backing the deposit slot and live checklist sync for both Builders and Leaders.',
       content: `package ${PKG}.gui;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import ${PKG}.registry.ModScreenHandlers;
 import ${PKG}.state.BuilderInventory;
 
-public final class BuildOrderScreenHandler extends ScreenHandler {
+public final class BuildOrderScreenHandler extends AbstractContainerMenu {
     private final BuilderInventory targetInventory;
     public final int entityId;
     public final boolean isLeader;
 
-    public BuildOrderScreenHandler(int syncId, PlayerInventory playerInv, ModScreenHandlers.OpenPayload payload) {
+    public BuildOrderScreenHandler(int syncId, Inventory playerInv, ModScreenHandlers.OpenPayload payload) {
         this(syncId, playerInv, new BuilderInventory(), payload.entityId(), payload.isLeader());
     }
 
-    public BuildOrderScreenHandler(int syncId, PlayerInventory playerInv, BuilderInventory targetInv, int entityId, boolean isLeader) {
+    public BuildOrderScreenHandler(int syncId, Inventory playerInv, BuilderInventory targetInv, int entityId, boolean isLeader) {
         super(ModScreenHandlers.BUILD_ORDER_HANDLER, syncId);
         this.targetInventory = targetInv;
         this.entityId = entityId;
@@ -1140,12 +1140,12 @@ public final class BuildOrderScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
+    public ItemStack quickMoveStack(Player player, int slot) {
         return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
+    public boolean stillValid(Player player) {
         return true;
     }
 }
@@ -1158,28 +1158,29 @@ public final class BuildOrderScreenHandler extends ScreenHandler {
       description: 'Single-screen unified Build-Order GUI client renderer (blueprint picker, coordinates, N/E/S/W, Check Location, Start, Cancel).',
       content: `package ${PKG}.gui;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 
-public final class BuildOrderScreen extends HandledScreen<BuildOrderScreenHandler> {
-    public BuildOrderScreen(BuildOrderScreenHandler handler, PlayerInventory inventory, Text title) {
+public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderScreenHandler> {
+    public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
-        this.backgroundWidth = 196;
-        this.backgroundHeight = 204;
+        this.imageWidth = 196;
+        this.imageHeight = 204;
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
-        context.fill(this.x, this.y, this.x + this.backgroundWidth, this.y + this.backgroundHeight, 0xFFF4F1EA);
-        context.drawBorder(this.x, this.y, this.backgroundWidth, this.backgroundHeight, 0xFF8B7E68);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(graphics, mouseX, mouseY, delta);
+        graphics.fill(this.leftPos, this.topPos, this.leftPos + this.imageWidth, this.topPos + this.imageHeight, 0xFFF4F1EA);
+        graphics.outline(this.leftPos, this.topPos, this.imageWidth, this.imageHeight, 0xFF8B7E68);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.drawMouseoverTooltip(context, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        this.extractTooltip(graphics, mouseX, mouseY);
     }
 }
 `,
@@ -1191,26 +1192,26 @@ public final class BuildOrderScreen extends HandledScreen<BuildOrderScreenHandle
       description: "Custom Builder's Guide item: right-clicking opens the native in-game BuilderGuideScreen (no Patchouli required).",
       content: `package ${PKG}.item;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 
 public final class BuilderGuideItem extends Item {
     /** Assigned on the client in BuilderVillagerClient to avoid referencing client classes on servers. */
     public static Runnable clientOpener = () -> {};
 
-    public BuilderGuideItem(Settings settings) {
-        super(settings);
+    public BuilderGuideItem(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        if (world.isClient()) {
+    public InteractionResult use(Level level, Player user, InteractionHand hand) {
+        if (level.isClientSide()) {
             clientOpener.run();
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }
 `,
@@ -1222,12 +1223,12 @@ public final class BuilderGuideItem extends Item {
       description: "Native Blueprint & Brass in-game Guide Book screen displaying mod introduction, real Minecraft ItemStack crafting grids for both workbenches & book, and villager job assignment steps.",
       content: `package ${PKG}.gui;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import ${PKG}.registry.ModBlocks;
 
 public final class BuilderGuideScreen extends Screen {
@@ -1263,7 +1264,7 @@ public final class BuilderGuideScreen extends Screen {
     private int page = 0;
 
     public BuilderGuideScreen() {
-        super(Text.literal("Builder's Guide"));
+        super(Component.literal("Builder's Guide"));
     }
 
     @Override
@@ -1272,70 +1273,70 @@ public final class BuilderGuideScreen extends Screen {
         int top = (this.height - BOOK_H) / 2;
 
         // Previous / Next page buttons at bottom of the right parchment page
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("< Prev"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.literal("< Prev"), btn -> {
             if (page > 0) page--;
-        }).dimensions(left + 148, top + BOOK_H - 30, 58, 18).build());
+        }).bounds(left + 148, top + BOOK_H - 30, 58, 18).build());
 
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Next >"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.literal("Next >"), btn -> {
             if (page < PAGE_TITLES.length - 1) page++;
-        }).dimensions(left + BOOK_W - 76, top + BOOK_H - 30, 58, 18).build());
+        }).bounds(left + BOOK_W - 76, top + BOOK_H - 30, 58, 18).build());
 
         // Clickable left-page Table of Contents entries (8 compact rows)
         for (int i = 0; i < PAGE_TITLES.length; i++) {
             final int idx = i;
-            this.addDrawableChild(ButtonWidget.builder(Text.literal(PAGE_TITLES[i]), btn -> page = idx)
-                .dimensions(left + 18, top + 34 + i * 20, 114, 18).build());
+            this.addRenderableWidget(Button.builder(Component.literal(PAGE_TITLES[i]), btn -> page = idx)
+                .bounds(left + 18, top + 34 + i * 20, 114, 18).build());
         }
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(graphics, mouseX, mouseY, delta);
 
         int x = (this.width - BOOK_W) / 2;
         int y = (this.height - BOOK_H) / 2;
 
         // Outer Blueprint-Blue cover board + dark edge
-        context.fill(x - 2, y - 2, x + BOOK_W + 2, y + BOOK_H + 2, COL_COVER_DARK);
-        context.fill(x, y, x + BOOK_W, y + BOOK_H, COL_COVER_BLUE);
+        graphics.fill(x - 2, y - 2, x + BOOK_W + 2, y + BOOK_H + 2, COL_COVER_DARK);
+        graphics.fill(x, y, x + BOOK_W, y + BOOK_H, COL_COVER_BLUE);
 
         // Brass L-corner brackets
-        drawCornerBrackets(context, x, y, BOOK_W, BOOK_H);
+        drawCornerBrackets(graphics, x, y, BOOK_W, BOOK_H);
 
         // Hanging golden-orange ribbon bookmark on bottom-left edge
-        context.fill(x + 42, y + BOOK_H, x + 56, y + BOOK_H + 14, COL_RIBBON_EDGE);
-        context.fill(x + 45, y + BOOK_H, x + 53, y + BOOK_H + 11, COL_RIBBON_GOLD);
+        graphics.fill(x + 42, y + BOOK_H, x + 56, y + BOOK_H + 14, COL_RIBBON_EDGE);
+        graphics.fill(x + 45, y + BOOK_H, x + 53, y + BOOK_H + 11, COL_RIBBON_GOLD);
 
         // Right leather clasp tab with hazard stripes
-        context.fill(x + BOOK_W, y + BOOK_H / 2 - 20, x + BOOK_W + 8, y + BOOK_H / 2 + 20, COL_LEATHER);
+        graphics.fill(x + BOOK_W, y + BOOK_H / 2 - 20, x + BOOK_W + 8, y + BOOK_H / 2 + 20, COL_LEATHER);
         for (int s = 0; s < 5; s++) {
-            context.fill(x + BOOK_W + 2, y + BOOK_H / 2 - 14 + s * 6, x + BOOK_W + 6, y + BOOK_H / 2 - 11 + s * 6,
+            graphics.fill(x + BOOK_W + 2, y + BOOK_H / 2 - 14 + s * 6, x + BOOK_W + 6, y + BOOK_H / 2 - 11 + s * 6,
                 s % 2 == 0 ? 0xFFF2BC2C : 0xFF1E2124);
         }
 
         // Amber inner trim & open parchment pages
-        context.fill(x + 8, y + 8, x + BOOK_W - 8, y + BOOK_H - 8, COL_AMBER);
-        context.fill(x + 11, y + 11, x + 138, y + BOOK_H - 11, COL_PARCHMENT_LEFT);
-        context.fill(x + 138, y + 11, x + 140, y + BOOK_H - 11, COL_SPINE);
-        context.fill(x + 140, y + 11, x + BOOK_W - 11, y + BOOK_H - 11, COL_PARCHMENT_RIGHT);
+        graphics.fill(x + 8, y + 8, x + BOOK_W - 8, y + BOOK_H - 8, COL_AMBER);
+        graphics.fill(x + 11, y + 11, x + 138, y + BOOK_H - 11, COL_PARCHMENT_LEFT);
+        graphics.fill(x + 138, y + 11, x + 140, y + BOOK_H - 11, COL_SPINE);
+        graphics.fill(x + 140, y + 11, x + BOOK_W - 11, y + BOOK_H - 11, COL_PARCHMENT_RIGHT);
 
         // Left Contents heading
-        context.drawText(this.textRenderer, "Contents", x + 22, y + 19, COL_INK_TITLE, false);
+        graphics.text(this.font, "Contents", x + 22, y + 19, COL_INK_TITLE, false);
 
         // Right Page Header & Body
         int rx = x + 150;
         int ry = y + 18;
-        context.drawText(this.textRenderer, "PAGE " + (page + 1) + " / " + PAGE_TITLES.length, rx, ry, COL_ACCENT_BRICK, false);
-        context.drawText(this.textRenderer, PAGE_TITLES[page], rx, ry + 11, COL_INK_TITLE, false);
-        context.fill(rx, ry + 22, x + BOOK_W - 20, ry + 23, 0xFFD9C6A0);
+        graphics.text(this.font, "PAGE " + (page + 1) + " / " + PAGE_TITLES.length, rx, ry, COL_ACCENT_BRICK, false);
+        graphics.text(this.font, PAGE_TITLES[page], rx, ry + 11, COL_INK_TITLE, false);
+        graphics.fill(rx, ry + 22, x + BOOK_W - 20, ry + 23, 0xFFD9C6A0);
 
         switch (page) {
-            case 0 -> renderIntroPage(context, rx, ry + 30, mouseX, mouseY);
-            case 1 -> renderWorkbenchRecipesPage(context, rx, ry + 29, mouseX, mouseY);
-            case 2 -> renderGuideRecipePage(context, rx, ry + 30, mouseX, mouseY);
-            case 3 -> renderMakeBuilderPage(context, rx, ry + 30, mouseX, mouseY);
-            case 4 -> renderRecruitCrewPage(context, rx, ry + 30, mouseX, mouseY);
-            case 5 -> renderTextPage(context, rx, ry + 32, new String[]{
+            case 0 -> renderIntroPage(graphics, rx, ry + 30, mouseX, mouseY);
+            case 1 -> renderWorkbenchRecipesPage(graphics, rx, ry + 29, mouseX, mouseY);
+            case 2 -> renderGuideRecipePage(graphics, rx, ry + 30, mouseX, mouseY);
+            case 3 -> renderMakeBuilderPage(graphics, rx, ry + 30, mouseX, mouseY);
+            case 4 -> renderRecruitCrewPage(graphics, rx, ry + 30, mouseX, mouseY);
+            case 5 -> renderTextPage(graphics, rx, ry + 32, new String[]{
                 "Right-click a Builder or Foreman to",
                 "open the unified Build-Order GUI.",
                 "",
@@ -1345,7 +1346,7 @@ public final class BuilderGuideScreen extends Screen {
                 "Unneeded items are rejected. Surplus",
                 "stays saved; checklist caps at 100%."
             });
-            case 6 -> renderTextPage(context, rx, ry + 32, new String[]{
+            case 6 -> renderTextPage(graphics, rx, ry + 32, new String[]{
                 "1. Pick blueprint (Housing/Farm/Util).",
                 "2. Set X/Z coords or Use My Position.",
                 "3. Choose N, E, S, or W facing.",
@@ -1354,7 +1355,7 @@ public final class BuilderGuideScreen extends Screen {
                 "5. Fill checklist (skipped in Creative).",
                 "6. Press Start — or Cancel to refund!"
             });
-            case 7 -> renderTextPage(context, rx, ry + 32, new String[]{
+            case 7 -> renderTextPage(graphics, rx, ry + 32, new String[]{
                 "Tiers: Small=1, Medium=3, Large=6.",
                 "Closest idle linked Builders walk to",
                 "site and split the longest axis into",
@@ -1365,12 +1366,15 @@ public final class BuilderGuideScreen extends Screen {
                 "items drop & crew unlinks safely."
             });
         }
-
-        super.render(context, mouseX, mouseY, delta);
     }
 
-    private void renderIntroPage(DrawContext context, int rx, int ry, int mouseX, int mouseY) {
-        renderTextPage(context, rx, ry, new String[]{
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    }
+
+    private void renderIntroPage(GuiGraphicsExtractor graphics, int rx, int ry, int mouseX, int mouseY) {
+        renderTextPage(graphics, rx, ry, new String[]{
             "Welcome to the Builder Villager Mod!",
             "Builders construct blueprints block by",
             "block. Foremen lead crews of up to 8.",
@@ -1382,38 +1386,38 @@ public final class BuilderGuideScreen extends Screen {
             new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE), ItemStack.EMPTY,
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         };
-        drawCraftingGrid(context, rx, ry + 64, wb, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
+        drawCraftingGrid(graphics, rx, ry + 64, wb, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
     }
 
-    private void renderWorkbenchRecipesPage(DrawContext context, int rx, int ry, int mouseX, int mouseY) {
-        context.drawText(this.textRenderer, "Builder's Workbench (Builder Job)", rx, ry, COL_INK_TITLE, false);
+    private void renderWorkbenchRecipesPage(GuiGraphicsExtractor graphics, int rx, int ry, int mouseX, int mouseY) {
+        graphics.text(this.font, "Builder's Workbench (Builder Job)", rx, ry, COL_INK_TITLE, false);
         ItemStack[] wb = {
             new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
             new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE), ItemStack.EMPTY,
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         };
-        drawCraftingGrid(context, rx, ry + 11, wb, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
+        drawCraftingGrid(graphics, rx, ry + 11, wb, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
 
         int y2 = ry + 72;
-        context.drawText(this.textRenderer, "Foreman's Desk (Leader Job)", rx, y2, COL_INK_TITLE, false);
+        graphics.text(this.font, "Foreman's Desk (Leader Job)", rx, y2, COL_INK_TITLE, false);
         ItemStack[] desk = {
             new ItemStack(Items.PAPER), new ItemStack(Items.PAPER), new ItemStack(Items.PAPER),
             ItemStack.EMPTY, new ItemStack(Items.LECTERN), ItemStack.EMPTY,
             new ItemStack(Items.DARK_OAK_PLANKS), new ItemStack(Items.DARK_OAK_PLANKS), new ItemStack(Items.DARK_OAK_PLANKS)
         };
-        drawCraftingGrid(context, rx, y2 + 11, desk, new ItemStack(ModBlocks.FOREMANS_DESK_ITEM), mouseX, mouseY);
+        drawCraftingGrid(graphics, rx, y2 + 11, desk, new ItemStack(ModBlocks.FOREMANS_DESK_ITEM), mouseX, mouseY);
     }
 
-    private void renderGuideRecipePage(DrawContext context, int rx, int ry, int mouseX, int mouseY) {
-        context.drawText(this.textRenderer, "Builder's Guide (Replacement)", rx, ry, COL_INK_TITLE, false);
+    private void renderGuideRecipePage(GuiGraphicsExtractor graphics, int rx, int ry, int mouseX, int mouseY) {
+        graphics.text(this.font, "Builder's Guide (Replacement)", rx, ry, COL_INK_TITLE, false);
         ItemStack[] guide = {
             ItemStack.EMPTY, new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
             new ItemStack(Items.BRICK), new ItemStack(Items.BOOK), new ItemStack(Items.BRICK),
             ItemStack.EMPTY, new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY
         };
-        drawCraftingGrid(context, rx, ry + 14, guide, new ItemStack(ModBlocks.BUILDER_GUIDE_BOOK), mouseX, mouseY);
+        drawCraftingGrid(graphics, rx, ry + 14, guide, new ItemStack(ModBlocks.BUILDER_GUIDE_BOOK), mouseX, mouseY);
 
-        renderTextPage(context, rx, ry + 80, new String[]{
+        renderTextPage(graphics, rx, ry + 80, new String[]{
             "Granted automatically the first time",
             "you place a Builder's Workbench.",
             "",
@@ -1422,9 +1426,9 @@ public final class BuilderGuideScreen extends Screen {
         });
     }
 
-    private void renderMakeBuilderPage(DrawContext context, int rx, int ry, int mouseX, int mouseY) {
-        context.drawText(this.textRenderer, "Stage A: Make a Builder Worker", rx, ry, COL_INK_TITLE, false);
-        renderTextPage(context, rx, ry + 13, new String[]{
+    private void renderMakeBuilderPage(GuiGraphicsExtractor graphics, int rx, int ry, int mouseX, int mouseY) {
+        graphics.text(this.font, "Stage A: Make a Builder Worker", rx, ry, COL_INK_TITLE, false);
+        renderTextPage(graphics, rx, ry + 13, new String[]{
             "1. Place a Builder's Workbench.",
             "2. Bring an unemployed villager",
             "   within 48 blocks (max 1 per block).",
@@ -1435,13 +1439,13 @@ public final class BuilderGuideScreen extends Screen {
             "Ignored? Check: not a nitwit, no",
             "prior trades, daytime, unclaimed."
         });
-        drawSlot(context, rx + 4, ry + 119, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
-        context.drawText(this.textRenderer, "-> Builder Worker", rx + 26, ry + 123, COL_INK_BODY, false);
+        drawSlot(graphics, rx + 4, ry + 119, new ItemStack(ModBlocks.BUILDERS_WORKBENCH_ITEM), mouseX, mouseY);
+        graphics.text(this.font, "-> Builder Worker", rx + 26, ry + 123, COL_INK_BODY, false);
     }
 
-    private void renderRecruitCrewPage(DrawContext context, int rx, int ry, int mouseX, int mouseY) {
-        context.drawText(this.textRenderer, "Stage B: Foreman & Crew Roster", rx, ry, COL_INK_TITLE, false);
-        renderTextPage(context, rx, ry + 13, new String[]{
+    private void renderRecruitCrewPage(GuiGraphicsExtractor graphics, int rx, int ry, int mouseX, int mouseY) {
+        graphics.text(this.font, "Stage B: Foreman & Crew Roster", rx, ry, COL_INK_TITLE, false);
+        renderTextPage(graphics, rx, ry + 13, new String[]{
             "1. Place a Foreman's Desk near an",
             "   unemployed villager -> Foreman.",
             "2. Right-click Foreman -> Roster GUI.",
@@ -1451,57 +1455,57 @@ public final class BuilderGuideScreen extends Screen {
             "   Foreman each). Use Dismiss to",
             "   unlink cleanly without harm."
         });
-        drawSlot(context, rx + 4, ry + 119, new ItemStack(ModBlocks.FOREMANS_DESK_ITEM), mouseX, mouseY);
-        context.drawText(this.textRenderer, "-> Manages up to 8", rx + 26, ry + 123, COL_INK_BODY, false);
+        drawSlot(graphics, rx + 4, ry + 119, new ItemStack(ModBlocks.FOREMANS_DESK_ITEM), mouseX, mouseY);
+        graphics.text(this.font, "-> Manages up to 8", rx + 26, ry + 123, COL_INK_BODY, false);
     }
 
-    private void renderTextPage(DrawContext context, int rx, int ry, String[] lines) {
+    private void renderTextPage(GuiGraphicsExtractor graphics, int rx, int ry, String[] lines) {
         int lineY = ry;
         for (String line : lines) {
-            context.drawText(this.textRenderer, line, rx, lineY, COL_INK_BODY, false);
+            graphics.text(this.font, line, rx, lineY, COL_INK_BODY, false);
             lineY += 12;
         }
     }
 
     /** Draws an authentic Minecraft beveled 3×3 crafting table UI with real ItemStack rendering & tooltips. */
-    private void drawCraftingGrid(DrawContext context, int x, int y, ItemStack[] pattern, ItemStack output, int mouseX, int mouseY) {
-        context.fill(x - 3, y - 3, x + 114, y + 57, 0xFFC6C6C6);
+    private void drawCraftingGrid(GuiGraphicsExtractor graphics, int x, int y, ItemStack[] pattern, ItemStack output, int mouseX, int mouseY) {
+        graphics.fill(x - 3, y - 3, x + 114, y + 57, 0xFFC6C6C6);
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 3; c++) {
-                drawSlot(context, x + c * 18, y + r * 18, pattern[r * 3 + c], mouseX, mouseY);
+                drawSlot(graphics, x + c * 18, y + r * 18, pattern[r * 3 + c], mouseX, mouseY);
             }
         }
-        context.drawText(this.textRenderer, "->", x + 62, y + 22, 0xFF505050, false);
-        drawSlot(context, x + 84, y + 18, output, mouseX, mouseY);
+        graphics.text(this.font, "->", x + 62, y + 22, 0xFF505050, false);
+        drawSlot(graphics, x + 84, y + 18, output, mouseX, mouseY);
     }
 
-    private void drawSlot(DrawContext context, int sx, int sy, ItemStack stack, int mouseX, int mouseY) {
-        context.fill(sx, sy, sx + 18, sy + 18, 0xFF373737);
-        context.fill(sx + 1, sy + 1, sx + 18, sy + 18, 0xFFFFFFFF);
-        context.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF8B8B8B);
+    private void drawSlot(GuiGraphicsExtractor graphics, int sx, int sy, ItemStack stack, int mouseX, int mouseY) {
+        graphics.fill(sx, sy, sx + 18, sy + 18, 0xFF373737);
+        graphics.fill(sx + 1, sy + 1, sx + 18, sy + 18, 0xFFFFFFFF);
+        graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF8B8B8B);
         if (!stack.isEmpty()) {
-            context.drawItem(stack, sx + 1, sy + 1);
+            graphics.item(stack, sx + 1, sy + 1);
             if (mouseX >= sx && mouseX <= sx + 18 && mouseY >= sy && mouseY <= sy + 18) {
-                context.drawItemTooltip(this.textRenderer, stack, mouseX, mouseY);
+                graphics.setTooltipForNextFrame(this.font, stack, mouseX, mouseY);
             }
         }
     }
 
-    private void drawCornerBrackets(DrawContext context, int x, int y, int w, int h) {
+    private void drawCornerBrackets(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
         int l = 16;
         int t = 4;
-        context.fill(x, y, x + l, y + t, COL_BRASS);
-        context.fill(x, y, x + t, y + l, COL_BRASS);
-        context.fill(x + w - l, y, x + w, y + t, COL_BRASS);
-        context.fill(x + w - t, y, x + w, y + l, COL_BRASS);
-        context.fill(x, y + h - t, x + l, y + h, COL_BRASS);
-        context.fill(x, y + h - l, x + t, y + h, COL_BRASS);
-        context.fill(x + w - l, y + h - t, x + w, y + h, COL_BRASS);
-        context.fill(x + w - t, y + h - l, x + w, y + h, COL_BRASS);
+        graphics.fill(x, y, x + l, y + t, COL_BRASS);
+        graphics.fill(x, y, x + t, y + l, COL_BRASS);
+        graphics.fill(x + w - l, y, x + w, y + t, COL_BRASS);
+        graphics.fill(x + w - t, y, x + w, y + l, COL_BRASS);
+        graphics.fill(x, y + h - t, x + l, y + h, COL_BRASS);
+        graphics.fill(x, y + h - l, x + t, y + h, COL_BRASS);
+        graphics.fill(x + w - l, y + h - t, x + w, y + h, COL_BRASS);
+        graphics.fill(x + w - t, y + h - l, x + w, y + h, COL_BRASS);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }
@@ -1516,31 +1520,32 @@ public final class BuilderGuideScreen extends Screen {
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import ${PKG}.BuilderVillagerMod;
 
 public final class ModPayloads {
-    public record CheckLocationC2S(int entityId, String blueprintId, BlockPos origin, String direction) implements CustomPayload {
-        public static final Id<CheckLocationC2S> ID = new Id<>(BuilderVillagerMod.id("check_location"));
-        public static final PacketCodec<RegistryByteBuf, CheckLocationC2S> CODEC = PacketCodec.tuple(
-            PacketCodecs.VAR_INT, CheckLocationC2S::entityId,
-            PacketCodecs.STRING, CheckLocationC2S::blueprintId,
-            BlockPos.PACKET_CODEC, CheckLocationC2S::origin,
-            PacketCodecs.STRING, CheckLocationC2S::direction,
+    public record CheckLocationC2S(int entityId, String blueprintId, BlockPos origin, String direction) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<CheckLocationC2S> TYPE =
+            new CustomPacketPayload.Type<>(BuilderVillagerMod.id("check_location"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CheckLocationC2S> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, CheckLocationC2S::entityId,
+            ByteBufCodecs.STRING_UTF8, CheckLocationC2S::blueprintId,
+            BlockPos.STREAM_CODEC, CheckLocationC2S::origin,
+            ByteBufCodecs.STRING_UTF8, CheckLocationC2S::direction,
             CheckLocationC2S::new
         );
 
         @Override
-        public Id<? extends CustomPayload> getId() { return ID; }
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
     public static void registerServer() {
-        PayloadTypeRegistry.playC2S().register(CheckLocationC2S.ID, CheckLocationC2S.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(CheckLocationC2S.ID, (payload, ctx) -> {
+        PayloadTypeRegistry.serverboundPlay().register(CheckLocationC2S.TYPE, CheckLocationC2S.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(CheckLocationC2S.TYPE, (payload, ctx) -> {
             ctx.server().execute(() -> {
                 // Server-authoritative range check -> RotationHelper footprint -> ReservationManager overlap
                 BuilderVillagerMod.LOGGER.debug("Validating {} at {}", payload.blueprintId(), payload.origin());
@@ -1558,7 +1563,7 @@ public final class ModPayloads {
       path: `${BASE}/mixin/VillagerAccessor.java`,
       language: 'java',
       category: 'Mixins',
-      description: 'Duck-typing interface exposing BuilderData and LeaderData on VillagerEntity.',
+      description: 'Duck-typing interface exposing BuilderData and LeaderData on Villager.',
       content: `package ${PKG}.mixin;
 
 import ${PKG}.state.BuilderData;
@@ -1574,16 +1579,17 @@ public interface VillagerAccessor {
       path: `${BASE}/mixin/VillagerEntityMixin.java`,
       language: 'java',
       category: 'Mixins',
-      description: 'Attaches NBT persistence, routes right-click directly to GUI (Flaw 2), and registers BuilderBuildGoal.',
+      description: 'Attaches Value I/O persistence, handles death cleanup, and registers BuilderBuildGoal on Villager.',
       content: `package ${PKG}.mixin;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.passive.MerchantEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -1595,13 +1601,13 @@ import ${PKG}.registry.ModProfessions;
 import ${PKG}.state.BuilderData;
 import ${PKG}.state.LeaderData;
 
-@Mixin(VillagerEntity.class)
-public abstract class VillagerEntityMixin extends MerchantEntity implements VillagerAccessor {
+@Mixin(Villager.class)
+public abstract class VillagerEntityMixin extends AbstractVillager implements VillagerAccessor {
     @Unique private final BuilderData builderMod$builderData = new BuilderData();
     @Unique private final LeaderData builderMod$leaderData = new LeaderData();
 
-    protected VillagerEntityMixin(EntityType<? extends MerchantEntity> type, World world) {
-        super(type, world);
+    protected VillagerEntityMixin(EntityType<? extends AbstractVillager> type, Level level) {
+        super(type, level);
     }
 
     @Override public BuilderData builderMod$getBuilderData() { return builderMod$builderData; }
@@ -1609,29 +1615,29 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
 
     @Inject(method = "<init>*", at = @At("TAIL"))
     private void builderMod$attachGoal(CallbackInfo ci) {
-        this.goalSelector.add(4, new BuilderBuildGoal((VillagerEntity) (Object) this));
+        this.goalSelector.addGoal(4, new BuilderBuildGoal((Villager) (Object) this));
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void builderMod$writeNbt(NbtCompound nbt, CallbackInfo ci) {
-        builderMod$builderData.writeNbt(nbt);
-        builderMod$leaderData.writeNbt(nbt);
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void builderMod$writeData(ValueOutput output, CallbackInfo ci) {
+        builderMod$builderData.writeData(output);
+        builderMod$leaderData.writeData(output);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void builderMod$readNbt(NbtCompound nbt, CallbackInfo ci) {
-        builderMod$builderData.readNbt(nbt);
-        builderMod$leaderData.readNbt(nbt);
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void builderMod$readData(ValueInput input, CallbackInfo ci) {
+        builderMod$builderData.readData(input);
+        builderMod$leaderData.readData(input);
     }
 
-    @Inject(method = "onDeath", at = @At("HEAD"))
-    private void builderMod$onDeath(DamageSource source, CallbackInfo ci) {
-        VillagerEntity self = (VillagerEntity) (Object) this;
-        if (!(self.getWorld() instanceof ServerWorld world)) return;
-        if (self.getVillagerData().profession().matchesKey(ModProfessions.LEADER_KEY)) {
-            LeaderDispatchService.onLeaderDied(world, self);
-        } else if (self.getVillagerData().profession().matchesKey(ModProfessions.BUILDER_KEY)) {
-            LeaderDispatchService.onBuilderDied(world, self);
+    @Inject(method = "die", at = @At("HEAD"))
+    private void builderMod$onDie(DamageSource source, CallbackInfo ci) {
+        Villager self = (Villager) (Object) this;
+        if (!(self.level() instanceof ServerLevel level)) return;
+        if (self.getVillagerData().profession().is(ModProfessions.LEADER_KEY)) {
+            LeaderDispatchService.onLeaderDied(level, self);
+        } else if (self.getVillagerData().profession().is(ModProfessions.BUILDER_KEY)) {
+            LeaderDispatchService.onBuilderDied(level, self);
         }
     }
 }
@@ -1641,12 +1647,12 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
       path: `${BASE}/mixin/VillagerEntityRendererMixin.java`,
       language: 'java',
       category: 'Mixins',
-      description: 'Swaps VillagerEntityRenderer textures for Builder and Leader professions to bob_builder.png and leader_builder.png.',
+      description: 'Swaps VillagerRenderer textures for Builder and Leader professions to bob_builder.png and leader_builder.png.',
       content: `package ${PKG}.mixin;
 
-import net.minecraft.client.render.entity.VillagerEntityRenderer;
-import net.minecraft.client.render.entity.state.VillagerEntityRenderState;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.state.VillagerRenderState;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -1655,17 +1661,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.registry.ModProfessions;
 
-@Mixin(VillagerEntityRenderer.class)
+@Mixin(VillagerRenderer.class)
 public abstract class VillagerEntityRendererMixin {
     @Unique private static final Identifier BUILDER_TEX = BuilderVillagerMod.id("textures/entity/bob_builder.png");
     @Unique private static final Identifier LEADER_TEX = BuilderVillagerMod.id("textures/entity/leader_builder.png");
 
-    @Inject(method = "getTexture(Lnet/minecraft/client/render/entity/state/VillagerEntityRenderState;)Lnet/minecraft/util/Identifier;", at = @At("HEAD"), cancellable = true)
-    private void builderMod$swapTexture(VillagerEntityRenderState state, CallbackInfoReturnable<Identifier> cir) {
+    @Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;)Lnet/minecraft/resources/Identifier;", at = @At("HEAD"), cancellable = true)
+    private void builderMod$swapTexture(VillagerRenderState state, CallbackInfoReturnable<Identifier> cir) {
         if (state.villagerData != null) {
-            if (state.villagerData.profession().matchesKey(ModProfessions.LEADER_KEY)) {
+            if (state.villagerData.profession().is(ModProfessions.LEADER_KEY)) {
                 cir.setReturnValue(LEADER_TEX);
-            } else if (state.villagerData.profession().matchesKey(ModProfessions.BUILDER_KEY)) {
+            } else if (state.villagerData.profession().is(ModProfessions.BUILDER_KEY)) {
                 cir.setReturnValue(BUILDER_TEX);
             }
         }

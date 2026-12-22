@@ -3,7 +3,8 @@ package net.buildermod.villager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.buildermod.villager.blueprint.BlueprintRegistry;
@@ -24,7 +25,7 @@ public final class BuilderVillagerMod implements ModInitializer {
     public static final int MAX_BUILD_RETRIES = 4;
 
     public static Identifier id(String path) {
-        return Identifier.of(MOD_ID, path);
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
     @Override
@@ -38,12 +39,12 @@ public final class BuilderVillagerMod implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ReservationManager.clearAll());
 
-        // Auto-grant the Builder Guide Book on first Builder's Workbench placement or interaction
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.BUILDERS_WORKBENCH)) {
+        // Auto-grant the Builder Guide Book on first Builder's Workbench interaction
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            if (!level.isClientSide() && level.getBlockState(hitResult.getBlockPos()).is(ModBlocks.BUILDERS_WORKBENCH)) {
                 ModBlocks.grantGuideBookOnce(player);
             }
-            return net.minecraft.util.ActionResult.PASS;
+            return InteractionResult.PASS;
         });
     }
 }

@@ -1,9 +1,10 @@
 package net.buildermod.villager.state;
 
-import net.minecraft.item.Item;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 import net.buildermod.villager.BuilderVillagerMod;
 
 import java.util.ArrayList;
@@ -31,31 +32,21 @@ public final class LeaderData {
         return true;
     }
 
-    public void writeNbt(NbtCompound root) {
-        NbtCompound tag = new NbtCompound();
-        NbtList list = new NbtList();
-        for (UUID id : roster) {
-            NbtCompound entry = new NbtCompound();
-            entry.putUuid("Id", id);
-            list.add(entry);
-        }
-        tag.put("Roster", list);
-        if (assignedPlayerUuid != null) tag.putUuid("AssignedPlayer", assignedPlayerUuid);
-        if (activeOrderId != null) tag.putUuid("ActiveOrder", activeOrderId);
+    public void writeData(ValueOutput output) {
+        ValueOutput tag = output.child("LeaderModData");
+        tag.store("Roster", UUIDUtil.CODEC.listOf(), new ArrayList<>(roster));
+        if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
+        if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putBoolean("OrderPaused", orderPaused);
-        root.put("LeaderModData", tag);
     }
 
-    public void readNbt(NbtCompound root) {
-        if (!root.contains("LeaderModData")) return;
-        NbtCompound tag = root.getCompound("LeaderModData").orElse(new NbtCompound());
-        roster.clear();
-        NbtList list = tag.getList("Roster").orElse(new NbtList());
-        for (int i = 0; i < list.size(); i++) {
-            list.getCompound(i).flatMap(c -> c.getUuid("Id")).ifPresent(roster::add);
-        }
-        assignedPlayerUuid = tag.getUuid("AssignedPlayer").orElse(null);
-        activeOrderId = tag.getUuid("ActiveOrder").orElse(null);
-        orderPaused = tag.getBoolean("OrderPaused").orElse(false);
+    public void readData(ValueInput input) {
+        input.child("LeaderModData").ifPresent(tag -> {
+            roster.clear();
+            tag.read("Roster", UUIDUtil.CODEC.listOf()).ifPresent(roster::addAll);
+            assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
+            activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
+            orderPaused = tag.getBooleanOr("OrderPaused", false);
+        });
     }
 }

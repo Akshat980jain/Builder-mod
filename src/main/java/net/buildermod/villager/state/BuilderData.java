@@ -1,9 +1,11 @@
 package net.buildermod.villager.state;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -12,7 +14,7 @@ public final class BuilderData {
     @Nullable public UUID linkedLeaderUuid = null;
     @Nullable public UUID assignedPlayerUuid = null;
     @Nullable public UUID activeOrderId = null;
-    @Nullable public BlockBox assignedZone = null;
+    @Nullable public BoundingBox assignedZone = null;
     @Nullable public BlockPos targetCenter = null;
     public BuildStateMachine buildState = BuildStateMachine.IDLE;
     public int retryCount = 0;
@@ -22,25 +24,24 @@ public final class BuilderData {
         return buildState == BuildStateMachine.IDLE && activeOrderId == null;
     }
 
-    public void writeNbt(NbtCompound root) {
-        NbtCompound tag = new NbtCompound();
-        if (linkedLeaderUuid != null) tag.putUuid("LinkedLeader", linkedLeaderUuid);
-        if (assignedPlayerUuid != null) tag.putUuid("AssignedPlayer", assignedPlayerUuid);
-        if (activeOrderId != null) tag.putUuid("ActiveOrder", activeOrderId);
+    public void writeData(ValueOutput output) {
+        ValueOutput tag = output.child("BuilderModData");
+        if (linkedLeaderUuid != null) tag.store("LinkedLeader", UUIDUtil.CODEC, linkedLeaderUuid);
+        if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
+        if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
         tag.putString("BuildState", buildState.name());
         tag.putInt("RetryCount", retryCount);
         tag.putInt("PlacedIndex", placedIndex);
-        root.put("BuilderModData", tag);
     }
 
-    public void readNbt(NbtCompound root) {
-        if (!root.contains("BuilderModData")) return;
-        NbtCompound tag = root.getCompound("BuilderModData").orElse(new NbtCompound());
-        linkedLeaderUuid = tag.getUuid("LinkedLeader").orElse(null);
-        assignedPlayerUuid = tag.getUuid("AssignedPlayer").orElse(null);
-        activeOrderId = tag.getUuid("ActiveOrder").orElse(null);
-        buildState = BuildStateMachine.valueOf(tag.getString("BuildState").orElse("IDLE"));
-        retryCount = tag.getInt("RetryCount").orElse(0);
-        placedIndex = tag.getInt("PlacedIndex").orElse(0);
+    public void readData(ValueInput input) {
+        input.child("BuilderModData").ifPresent(tag -> {
+            linkedLeaderUuid = tag.read("LinkedLeader", UUIDUtil.CODEC).orElse(null);
+            assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
+            activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
+            buildState = BuildStateMachine.valueOf(tag.getStringOr("BuildState", "IDLE"));
+            retryCount = tag.getIntOr("RetryCount", 0);
+            placedIndex = tag.getIntOr("PlacedIndex", 0);
+        });
     }
 }
