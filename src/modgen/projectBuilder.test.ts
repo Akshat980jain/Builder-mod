@@ -121,11 +121,14 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.5.0 wrapper, .gitign
 
   const buildGradle = byPath.get('build.gradle');
   assert.ok(buildGradle, 'missing build.gradle');
-  assert.ok(buildGradle.includes("id 'fabric-loom' version '1.17.1'"), 'build.gradle must use literal loom version in plugins block');
+  assert.ok(buildGradle.includes("id 'net.fabricmc.fabric-loom' version '1.17.1'"), 'build.gradle must use unobfuscated net.fabricmc.fabric-loom plugin');
   assert.ok(!buildGradle.includes('${project.loom_version}'), 'plugins block must not reference ${project.loom_version}');
+  assert.ok(!buildGradle.includes('net.fabricmc:yarn'), 'Minecraft 26.2 is unobfuscated and must not declare Yarn mappings');
+  assert.ok(buildGradle.includes('implementation "net.fabricmc.fabric-api:fabric-api:'), 'must use implementation for unobfuscated Loom');
 
   const gradleProps = byPath.get('gradle.properties');
   assert.ok(gradleProps, 'missing gradle.properties');
+  assert.ok(gradleProps.includes('fabric_version=0.161.2+26.2'), 'must pin published Fabric API 0.161.2+26.2');
   assert.ok(gradleProps.includes('org.gradle.daemon=true'), 'daemon should be enabled');
   assert.ok(gradleProps.includes('org.gradle.parallel=true'), 'parallel should be enabled');
   assert.ok(gradleProps.includes('org.gradle.caching=true'), 'caching should be enabled');

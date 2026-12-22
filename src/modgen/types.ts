@@ -37,7 +37,7 @@ export const DEFAULT_MOD_OPTIONS: ModBundleOptions = {
   modVersion: '1.0.0',
   mcVersion: '26.2',
   fabricLoaderVersion: '0.20.1',
-  fabricApiVersion: '0.130.0+26.2',
+  fabricApiVersion: '0.161.2+26.2',
   loomVersion: '1.17.1',
   javaVersion: 25,
   rosterCap: 8,

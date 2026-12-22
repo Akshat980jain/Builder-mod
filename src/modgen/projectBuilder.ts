@@ -153,9 +153,9 @@ rootProject.name = '${opts.modId}'
       path: 'build.gradle',
       language: 'gradle',
       category: 'Gradle & Config',
-      description: 'Fabric Loom Gradle build script targeting Java 25 and Minecraft 26.2.',
+      description: 'Unobfuscated Fabric Loom Gradle build script targeting Java 25 and Minecraft 26.2.',
       content: `plugins {
-    id 'fabric-loom' version '${opts.loomVersion}'
+    id 'net.fabricmc.fabric-loom' version '${opts.loomVersion}'
     id 'maven-publish'
 }
 
@@ -173,12 +173,12 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:\${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:\${project.minecraft_version}+build.1:v2"
-    modImplementation "net.fabricmc:fabric-loader:\${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:\${project.fabric_version}"
+    // Minecraft ${opts.mcVersion} ships unobfuscated — no mappings line is needed.
+    implementation "net.fabricmc:fabric-loader:\${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:\${project.fabric_version}"
 
-    // Optional: Uncomment once Patchouli publishes its 26.2 artifact
-    // modImplementation "vazkii.patchouli:Patchouli:26.2-92-FABRIC"
+    // Optional: Uncomment once Patchouli publishes its ${opts.mcVersion} artifact
+    // implementation "vazkii.patchouli:Patchouli:${opts.mcVersion}-92-FABRIC"
 }
 
 processResources {
