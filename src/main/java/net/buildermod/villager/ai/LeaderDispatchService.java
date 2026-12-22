@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.buildermod.villager.BuilderVillagerMod;
 import net.buildermod.villager.blueprint.BlueprintEntry;
-import net.buildermod.villager.mixin.VillagerAccessor;
+import net.buildermod.villager.state.VillagerAccessor;
 import net.buildermod.villager.state.*;
 
 import java.util.ArrayList;

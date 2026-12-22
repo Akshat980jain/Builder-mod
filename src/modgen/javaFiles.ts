@@ -855,7 +855,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.blueprint.BlueprintEntry;
-import ${PKG}.mixin.VillagerAccessor;
+import ${PKG}.state.VillagerAccessor;
 import ${PKG}.state.*;
 
 import java.util.ArrayList;
@@ -1025,7 +1025,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.npc.villager.Villager;
 import ${PKG}.BuilderVillagerMod;
-import ${PKG}.mixin.VillagerAccessor;
+import ${PKG}.state.VillagerAccessor;
 import ${PKG}.state.BuildStateMachine;
 import ${PKG}.state.BuilderData;
 
@@ -1557,14 +1557,11 @@ public final class ModPayloads {
 `,
     },
     {
-      path: `${BASE}/mixin/VillagerAccessor.java`,
+      path: `${BASE}/state/VillagerAccessor.java`,
       language: 'java',
       category: 'Mixins',
       description: 'Duck-typing interface exposing BuilderData and LeaderData on Villager.',
-      content: `package ${PKG}.mixin;
-
-import ${PKG}.state.BuilderData;
-import ${PKG}.state.LeaderData;
+      content: `package ${PKG}.state;
 
 public interface VillagerAccessor {
     BuilderData builderMod$getBuilderData();
@@ -1597,6 +1594,7 @@ import ${PKG}.ai.LeaderDispatchService;
 import ${PKG}.registry.ModProfessions;
 import ${PKG}.state.BuilderData;
 import ${PKG}.state.LeaderData;
+import ${PKG}.state.VillagerAccessor;
 
 @Mixin(Villager.class)
 public abstract class VillagerEntityMixin extends AbstractVillager implements VillagerAccessor {

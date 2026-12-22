@@ -5,7 +5,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.buildermod.villager.BuilderVillagerMod;
-import net.buildermod.villager.mixin.VillagerAccessor;
+import net.buildermod.villager.state.VillagerAccessor;
 import net.buildermod.villager.state.BuildStateMachine;
 import net.buildermod.villager.state.BuilderData;
 

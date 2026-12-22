@@ -23,7 +23,18 @@ test('generated mod includes required Fabric 26.2 entrypoints, mixins, POIs, and
   assert.ok(paths.has('build.gradle'));
   assert.ok(paths.has('gradle.properties'));
   assert.ok(paths.has('src/main/resources/fabric.mod.json'));
+  const fabricModJson = JSON.parse(
+    files.find((f) => f.path === 'src/main/resources/fabric.mod.json')!.content
+  ) as { depends: { fabricloader: string } };
+  assert.equal(fabricModJson.depends.fabricloader, '>=0.18.4');
   assert.ok(paths.has('src/main/resources/builder_villager.mixins.json'));
+  const mixinsConfig = JSON.parse(
+    files.find((f) => f.path === 'src/main/resources/builder_villager.mixins.json')!.content
+  ) as { mixins: string[]; client: string[] };
+  assert.deepEqual(mixinsConfig.mixins, ['VillagerEntityMixin']);
+  assert.deepEqual(mixinsConfig.client, ['VillagerEntityRendererMixin']);
+  assert.ok(paths.has('src/main/java/net/buildermod/villager/state/VillagerAccessor.java'));
+  assert.ok(!paths.has('src/main/java/net/buildermod/villager/mixin/VillagerAccessor.java'));
   assert.ok(paths.has('src/main/resources/data/minecraft/tags/point_of_interest_type/acquirable_job_site.json'));
   assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java'));
   assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java'));

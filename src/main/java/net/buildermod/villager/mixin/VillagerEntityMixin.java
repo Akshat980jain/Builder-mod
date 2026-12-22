@@ -18,6 +18,7 @@ import net.buildermod.villager.ai.LeaderDispatchService;
 import net.buildermod.villager.registry.ModProfessions;
 import net.buildermod.villager.state.BuilderData;
 import net.buildermod.villager.state.LeaderData;
+import net.buildermod.villager.state.VillagerAccessor;
 
 @Mixin(Villager.class)
 public abstract class VillagerEntityMixin extends AbstractVillager implements VillagerAccessor {

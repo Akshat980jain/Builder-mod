@@ -307,7 +307,7 @@ function buildResourceJsonFiles(opts: ModBundleOptions): ModFileEntry[] {
           },
           mixins: [`${id}.mixins.json`],
           depends: {
-            fabricloader: `>=${opts.fabricLoaderVersion}`,
+            fabricloader: '>=0.18.4',
             minecraft: `~${opts.mcVersion}`,
             java: `>=${opts.javaVersion}`,
             'fabric-api': '*',
@@ -331,7 +331,7 @@ function buildResourceJsonFiles(opts: ModBundleOptions): ModFileEntry[] {
           minVersion: '0.8',
           package: 'net.buildermod.villager.mixin',
           compatibilityLevel: `JAVA_${opts.javaVersion}`,
-          mixins: ['VillagerAccessor', 'VillagerEntityMixin'],
+          mixins: ['VillagerEntityMixin'],
           client: ['VillagerEntityRendererMixin'],
           injectors: {
             defaultRequire: 1,
