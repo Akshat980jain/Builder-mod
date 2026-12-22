@@ -155,7 +155,7 @@ rootProject.name = '${opts.modId}'
       category: 'Gradle & Config',
       description: 'Fabric Loom Gradle build script targeting Java 25 and Minecraft 26.2.',
       content: `plugins {
-    id 'fabric-loom' version "\${project.loom_version}"
+    id 'fabric-loom' version '${opts.loomVersion}'
     id 'maven-publish'
 }
 

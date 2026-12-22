@@ -119,6 +119,11 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.1.0 wrapper, .gitign
   assert.ok(assetByPath.has('gradlew.bat'), 'gradlew.bat must be bundled');
   assert.ok(assetByPath.has('gradle/wrapper/gradle-wrapper.jar'), 'gradle-wrapper.jar must be bundled');
 
+  const buildGradle = byPath.get('build.gradle');
+  assert.ok(buildGradle, 'missing build.gradle');
+  assert.ok(buildGradle.includes("id 'fabric-loom' version '1.17.1'"), 'build.gradle must use literal loom version in plugins block');
+  assert.ok(!buildGradle.includes('${project.loom_version}'), 'plugins block must not reference ${project.loom_version}');
+
   const gradleProps = byPath.get('gradle.properties');
   assert.ok(gradleProps, 'missing gradle.properties');
   assert.ok(gradleProps.includes('org.gradle.daemon=true'), 'daemon should be enabled');
