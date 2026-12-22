@@ -29,20 +29,20 @@ public final class BuildOrderScreenHandler extends AbstractContainerMenu {
         // Slots 0..26: Foreman 27-slot Material Storage (3x9)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(targetInventory, col + row * 9, 8 + col * 18, 70 + row * 18));
+                this.addSlot(new Slot(targetInventory, col + row * 9, 8 + col * 18, 100 + row * 18));
             }
         }
 
         // Slots 27..53: Player Main Inventory (3x9)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 142 + row * 18));
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 172 + row * 18));
             }
         }
 
         // Slots 54..62: Player Hotbar (1x9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 200));
+            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 230));
         }
     }
 

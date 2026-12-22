@@ -19,11 +19,11 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         "builder_villager:village_hall"
     };
     private static final String[] BLUEPRINT_LABELS = {
-        "Oak Cottage (S · 1)",
+        "Oak Cottage (M · 3)",
         "Small House (S · 1)",
-        "Wheat Farm (S · 1)",
-        "Storage Barn (M · 3)",
-        "Watchtower (M · 3)",
+        "Wheat Farm (M · 3)",
+        "Storage Barn (L · 6)",
+        "Watchtower (S · 1)",
         "Village Hall (L · 6)"
     };
     private static final String[] DIRECTIONS = { "N", "E", "S", "W" };
@@ -32,8 +32,8 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
     private int directionIndex = 0;
 
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        // 176x226 matches vanilla chest alignment (inventoryLabelY = 226 - 94 = 132 sits right above player inv at 142)
-        super(handler, inventory, title, 176, 226);
+        // 176x256 fits all 4 command rows, 27-slot storage, and player inventory cleanly (inventoryLabelY = 256 - 94 = 162)
+        super(handler, inventory, title, 176, 256);
     }
 
     @Override
@@ -42,32 +42,33 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         int x = this.leftPos;
         int y = this.topPos;
 
+        // Row 1: Blueprint selector (exact tiers matching BlueprintRegistry)
         this.addRenderableWidget(
             Button.builder(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]), btn -> {
                 blueprintIndex = (blueprintIndex + 1) % BLUEPRINT_IDS.length;
                 btn.setMessage(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]));
-            }).bounds(x + 8, y + 19, 160, 16).build()
+            }).bounds(x + 8, y + 18, 160, 16).build()
         );
 
+        // Row 2: Facing direction, Check Site (range + footprint + overlap), Guide Book
         this.addRenderableWidget(
             Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
                 directionIndex = (directionIndex + 1) % DIRECTIONS.length;
                 btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
-            }).bounds(x + 8, y + 38, 44, 16).build()
+            }).bounds(x + 8, y + 36, 44, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Check Site"), btn -> {
                 if (this.minecraft != null && this.minecraft.player != null) {
-                    BlockPos pos = this.minecraft.player.blockPosition();
                     ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
                         this.menu.entityId,
                         BLUEPRINT_IDS[blueprintIndex],
-                        pos,
+                        this.minecraft.player.blockPosition(),
                         DIRECTIONS[directionIndex]
                     ));
                 }
-            }).bounds(x + 55, y + 38, 66, 16).build()
+            }).bounds(x + 55, y + 36, 66, 16).build()
         );
 
         this.addRenderableWidget(
@@ -75,7 +76,49 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                 if (this.minecraft != null) {
                     this.minecraft.gui.setScreen(new BuilderGuideScreen());
                 }
-            }).bounds(x + 124, y + 38, 44, 16).build()
+            }).bounds(x + 124, y + 36, 44, 16).build()
+        );
+
+        // Row 3: Recruit closest Builder, Start Build (Creative-free aware), Cancel & Refund
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Recruit"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.RecruitNearestC2S(this.menu.entityId))
+            ).bounds(x + 8, y + 54, 51, 16).build()
+        );
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Start"), btn -> {
+                if (this.minecraft != null && this.minecraft.player != null) {
+                    ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
+                        this.menu.entityId,
+                        BLUEPRINT_IDS[blueprintIndex],
+                        this.minecraft.player.blockPosition(),
+                        DIRECTIONS[directionIndex]
+                    ));
+                }
+            }).bounds(x + 62, y + 54, 52, 16).build()
+        );
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Cancel"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.CancelOrderC2S(this.menu.entityId))
+            ).bounds(x + 117, y + 54, 51, 16).build()
+        );
+
+        // Row 4: Materials Checklist (or Creative free status) & Dismiss All crew
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Materials"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.ShowMaterialsC2S(
+                    this.menu.entityId,
+                    BLUEPRINT_IDS[blueprintIndex]
+                ))
+            ).bounds(x + 8, y + 72, 80, 16).build()
+        );
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Dismiss All"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.DismissCrewC2S(this.menu.entityId))
+            ).bounds(x + 91, y + 72, 77, 16).build()
         );
     }
 
@@ -91,29 +134,31 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
         graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
 
-        // Live storage status header right above the 27-slot Foreman inventory
+        // Live storage & mode status header right above the 27-slot Foreman inventory
         int used = this.menu.getOccupiedSlotCount();
         boolean full = this.menu.isStorageFull();
+        boolean creative = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isCreative();
+        String modeTag = creative ? " | Creative" : " | Survival";
         String storageLabel = full
-            ? "Storage FULL (27/27)"
-            : "Foreman Storage: " + used + "/27";
-        graphics.text(this.font, storageLabel, x + 8, y + 59, full ? 0xFFB23A2A : 0xFF245075, false);
+            ? "FULL (27/27)" + modeTag
+            : "Storage: " + used + "/27" + modeTag;
+        graphics.text(this.font, storageLabel, x + 8, y + 90, full ? 0xFFB23A2A : 0xFF245075, false);
 
-        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+70)
+        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+100)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 69 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 99 + row * 18);
             }
         }
 
-        // Player Inventory bevel frames (matches 3x9 at y+142 and hotbar at y+200)
+        // Player Inventory bevel frames (matches 3x9 at y+172 and hotbar at y+230)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 141 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 171 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotFrame(graphics, x + 7 + col * 18, y + 199);
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 229);
         }
     }
 

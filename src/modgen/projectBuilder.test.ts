@@ -177,7 +177,7 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('public void setPlacedBy('));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
-  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 176, 226)'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 176, 256)'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('BlockStateProperties.MOISTURE'));
   assert.ok(!byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('FarmBlock'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('!player.addTag("builder_guide_granted")'));
@@ -222,9 +222,29 @@ test('command panel is Leader-only with 27-slot persistent storage, overflow saf
 
   const screen = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java') ?? '';
   assert.ok(screen.includes('Check Site'));
-  assert.ok(screen.includes('Foreman Storage:'));
-  assert.ok(screen.includes('Storage FULL (27/27)'));
+  assert.ok(screen.includes('Recruit'));
+  assert.ok(screen.includes('Start'));
+  assert.ok(screen.includes('Cancel'));
+  assert.ok(screen.includes('Materials'));
+  assert.ok(screen.includes('Dismiss All'));
+  assert.ok(screen.includes('Oak Cottage (M · 3)'));
+  assert.ok(screen.includes('isCreative()'));
+  assert.ok(screen.includes('FULL (27/27)'));
   assert.ok(screen.includes('ClientPlayNetworking.send'));
+
+  const payloads = byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java') ?? '';
+  for (const name of [
+    'CheckLocationC2S',
+    'StartOrderC2S',
+    'CancelOrderC2S',
+    'RecruitNearestC2S',
+    'DismissCrewC2S',
+    'ShowMaterialsC2S',
+  ]) {
+    assert.ok(payloads.includes(name), `missing payload ${name}`);
+  }
+  assert.ok(payloads.includes('player.isCreative()'));
+  assert.ok(payloads.includes('addItemWithOverflow'));
 
   const inv = byPath.get('src/main/java/net/buildermod/villager/state/BuilderInventory.java') ?? '';
   assert.ok(inv.includes('ContainerHelper.saveAllItems'));
