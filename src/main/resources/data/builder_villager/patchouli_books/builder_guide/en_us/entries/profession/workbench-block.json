@@ -1,0 +1,15 @@
+{
+  "name": "The Builder’s Workbench",
+  "category": "builder_villager:profession",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place the Builder’s Workbench on flat ground within a village. Once registered as a Point of Interest (POI), the nearest eligible unemployed villager walks over and adopts the Builder skin and toolbelt."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Placing your first Builder’s Workbench — or assigning the profession for the first time — automatically grants this Builder Guide Book. A simple crafting recipe also lets you replace it if lost."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Check Location & Common Rejections",
+  "category": "builder_villager:commanding",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pressing Check Location validates: (1) Range Check — target must lie within max distance of the Builder or Leader; (2) Footprint Check — flat, unobstructed terrain for the rotation-adjusted bounding box; (3) Reservation Overlap — rejects if any active build already claims that volume."
+    }
+  ]
+}

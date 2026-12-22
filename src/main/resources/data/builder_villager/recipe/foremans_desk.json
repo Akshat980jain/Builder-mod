@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    " L ",
+    "BBB"
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "L": "minecraft:lectern",
+    "B": "minecraft:dark_oak_planks"
+  },
+  "result": {
+    "id": "builder_villager:foremans_desk",
+    "count": 1
+  }
+}

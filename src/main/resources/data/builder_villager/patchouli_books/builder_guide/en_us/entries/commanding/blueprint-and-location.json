@@ -1,0 +1,15 @@
+{
+  "name": "Blueprint, Coordinates & Rotation",
+  "category": "builder_villager:commanding",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The unified GUI walks through every step on one screen: pick a blueprint first (grouped by Housing, Farms, or Utility), then enter X / Z coordinates (Y auto-detects ground height) or press \"Use My Position.\""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Facing is locked to four cardinal directions (N, E, S, W). Both the validation footprint check and the final placement code call one shared rotation helper so width and length swaps never disagree."
+    }
+  ]
+}

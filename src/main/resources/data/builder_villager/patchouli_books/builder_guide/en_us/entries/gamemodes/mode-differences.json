@@ -1,0 +1,15 @@
+{
+  "name": "Checklist Bypass vs. Required Stock",
+  "category": "builder_villager:gamemodes",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "In Survival mode, every required material row on the checklist must reach 100% before the Start button unlocks. Start reserves those quantities and consumes them incrementally as each block is placed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "In Creative mode, the material checklist is skipped entirely. Once Check Location passes, Start unlocks immediately and construction proceeds without draining items."
+    }
+  ]
+}

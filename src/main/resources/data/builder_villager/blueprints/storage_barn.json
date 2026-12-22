@@ -1,0 +1,43 @@
+{
+  "id": "builder:storage_barn",
+  "display_name": "Storage Barn",
+  "category": "Utility",
+  "tier": "Large",
+  "footprint": {
+    "width": 12,
+    "length": 6,
+    "height": 5
+  },
+  "front_facing": "N",
+  "is_farm": false,
+  "materials": [
+    {
+      "item": "minecraft:spruce_planks",
+      "count": 78
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 72
+    },
+    {
+      "item": "minecraft:dark_oak_stairs",
+      "count": 72
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 12
+    },
+    {
+      "item": "minecraft:hay_block",
+      "count": 11
+    },
+    {
+      "item": "minecraft:fence",
+      "count": 2
+    },
+    {
+      "item": "minecraft:torch",
+      "count": 2
+    }
+  ]
+}

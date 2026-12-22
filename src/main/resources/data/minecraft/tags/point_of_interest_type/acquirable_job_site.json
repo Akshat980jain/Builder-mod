@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "builder_villager:builder_poi",
+    "builder_villager:leader_poi"
+  ]
+}

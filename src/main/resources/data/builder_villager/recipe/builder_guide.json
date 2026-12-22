@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "LBL",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "L": "minecraft:brick",
+    "B": "minecraft:book"
+  },
+  "result": {
+    "id": "builder_villager:builder_guide",
+    "count": 1
+  }
+}

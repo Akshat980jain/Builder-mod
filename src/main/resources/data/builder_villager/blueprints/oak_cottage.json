@@ -1,0 +1,51 @@
+{
+  "id": "builder:oak_cottage",
+  "display_name": "Oak Cottage",
+  "category": "Housing",
+  "tier": "Medium",
+  "footprint": {
+    "width": 9,
+    "length": 6,
+    "height": 5
+  },
+  "front_facing": "N",
+  "is_farm": false,
+  "materials": [
+    {
+      "item": "minecraft:oak_planks",
+      "count": 52
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 50
+    },
+    {
+      "item": "minecraft:dark_oak_stairs",
+      "count": 36
+    },
+    {
+      "item": "minecraft:spruce_planks",
+      "count": 18
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 16
+    },
+    {
+      "item": "minecraft:glass_pane",
+      "count": 8
+    },
+    {
+      "item": "minecraft:stone_bricks",
+      "count": 4
+    },
+    {
+      "item": "minecraft:torch",
+      "count": 2
+    },
+    {
+      "item": "minecraft:oak_door",
+      "count": 1
+    }
+  ]
+}

@@ -2,7 +2,16 @@ node_modules/
 build/
 dist/
 coverage/
+.gradle/
+run/
+out/
 .DS_Store
 *.log
 .env*
 !.env.example
+
+# Keep Gradle wrapper committed for GitHub Actions builds
+!gradlew
+!gradlew.bat
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties

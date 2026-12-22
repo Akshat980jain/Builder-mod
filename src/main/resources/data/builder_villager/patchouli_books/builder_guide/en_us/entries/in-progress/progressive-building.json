@@ -1,0 +1,15 @@
+{
+  "name": "Gradual Tick-Batched Placement",
+  "category": "builder_villager:in-progress",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After Start is pressed, the Builder walks to the site and places a fixed small batch of blocks per game tick rather than stamping the whole structure at once."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Farm blueprints run a special post-placement validator immediately after completion: verifying every farmland block has nearby water hydration and normalizing crops to initial growth stage 0."
+    }
+  ]
+}

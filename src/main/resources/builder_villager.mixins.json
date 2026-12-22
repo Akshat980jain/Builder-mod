@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.buildermod.villager.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "VillagerAccessor",
+    "VillagerEntityMixin"
+  ],
+  "client": [
+    "VillagerEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

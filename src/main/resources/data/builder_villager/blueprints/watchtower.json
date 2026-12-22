@@ -1,0 +1,43 @@
+{
+  "id": "builder:watchtower",
+  "display_name": "Watchtower",
+  "category": "Utility",
+  "tier": "Small",
+  "footprint": {
+    "width": 4,
+    "length": 4,
+    "height": 8
+  },
+  "front_facing": "N",
+  "is_farm": false,
+  "materials": [
+    {
+      "item": "minecraft:stone_bricks",
+      "count": 47
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 20
+    },
+    {
+      "item": "minecraft:spruce_planks",
+      "count": 16
+    },
+    {
+      "item": "minecraft:iron_bars",
+      "count": 8
+    },
+    {
+      "item": "minecraft:fence",
+      "count": 8
+    },
+    {
+      "item": "minecraft:torch",
+      "count": 4
+    },
+    {
+      "item": "minecraft:oak_door",
+      "count": 1
+    }
+  ]
+}

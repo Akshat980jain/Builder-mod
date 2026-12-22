@@ -1,0 +1,15 @@
+{
+  "name": "Zone Splitting, Pooled Materials & Death Rules",
+  "category": "builder_villager:leaders",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Once responding workers (N) are chosen, the rotation-adjusted bounding box is cut along its longest horizontal axis into N roughly equal zones. Each arriving worker builds only its own zone while drawing materials from the Leader’s single reserved stock."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If a worker dies mid-build, its zone remains partial and its link is cleared; completion triggers once all remaining living-worker zones finish. If the Leader dies mid-build, the group build freezes in place, reserved unconsumed items drop at the Leader’s death location, and every linked Builder becomes ownerless."
+    }
+  ]
+}

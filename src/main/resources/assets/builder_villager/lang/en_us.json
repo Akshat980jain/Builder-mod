@@ -1,0 +1,11 @@
+{
+  "block.builder_villager.builders_workbench": "Builder's Workbench",
+  "block.builder_villager.foremans_desk": "Foreman's Desk",
+  "item.builder_villager.builder_guide": "Builder's Guide",
+  "entity.minecraft.villager.builder_villager.builder": "Builder",
+  "entity.minecraft.villager.builder_villager.leader": "Foreman",
+  "message.builder_villager.already_linked": "Already working for another foreman.",
+  "message.builder_villager.roster_full": "Roster full (8/8).",
+  "message.builder_villager.too_far": "Target location is too far from the villager.",
+  "message.builder_villager.overlap": "Location already claimed by another active build."
+}

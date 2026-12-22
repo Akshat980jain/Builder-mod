@@ -1,0 +1,15 @@
+{
+  "name": "Interruptions, Obstructions & Death",
+  "category": "builder_villager:in-progress",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The Build AI follows an explicit state machine: Traveling → Building → Blocked → Retrying → Complete (or Abandoned if retry limits are exceeded). An obstructed Builder will pause and retry before giving up."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If a solo Builder dies mid-build, the partial structure stays as-is, all unconsumed reserved materials drop at its death location, and the location reservation is released immediately."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Recruiting, Exclusivity, Roster Cap & Dismiss",
+  "category": "builder_villager:leaders",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use \"Recruit Builder\" inside the Leader’s GUI and click an eligible Builder to form a permanent two-way link (Leader stores Builder UUIDs; Builder stores its Leader UUID). Each Leader can hold up to 8 Builders."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Links are exclusive: a Builder can only serve one Leader at a time. Recruiting someone already linked elsewhere fails with \"Already working for another foreman.\" Use Dismiss in the roster list to unlink cleanly without harming either villager."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Excess & Unneeded Material Rules",
+  "category": "builder_villager:materials",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "If you try to deposit an item that the selected blueprint does not need at all, the deposit is rejected and the item stays in your cursor or inventory."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If you deposit more of a required item than the build needs, the deposit is allowed — the surplus simply remains inside the Builder’s inventory for your next job, while the live checklist stays capped at 100%."
+    }
+  ]
+}

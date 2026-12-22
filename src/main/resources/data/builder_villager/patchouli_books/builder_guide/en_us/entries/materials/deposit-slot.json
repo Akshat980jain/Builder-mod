@@ -1,0 +1,15 @@
+{
+  "name": "Deposit Slot Only (No Item Dropping)",
+  "category": "builder_villager:materials",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Right-clicking a Builder always opens its build-order GUI. There is deliberately no raw right-click \"hand over item\" shortcut, preventing accidental deposits while opening the interface."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each Builder carries its own persistent NBT-backed inventory. Materials are never pulled remotely from the player’s inventory or nearby chests."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "What a Builder Villager Is",
+  "category": "builder_villager:profession",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A Builder is a standalone villager profession bound to a custom Builder’s Workbench job-site block. Like a Farmer claiming a composter, any unemployed villager near an unclaimed workbench can become a Builder automatically."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Builders do not use emerald trading pages. Their entire interface is the unified build-order GUI used to choose blueprints, deposit materials, and launch block-by-block construction."
+    }
+  ]
+}

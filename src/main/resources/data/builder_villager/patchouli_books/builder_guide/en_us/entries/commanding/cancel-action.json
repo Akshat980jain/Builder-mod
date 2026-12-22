@@ -1,0 +1,11 @@
+{
+  "name": "What Cancel Does",
+  "category": "builder_villager:commanding",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pressing Cancel before Start refunds all deposited materials back to the player (dropping extras at your feet if your inventory is full), releases any draft assignment, and clears your lock so another player can interact with the Builder."
+    }
+  ]
+}

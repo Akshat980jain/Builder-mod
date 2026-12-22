@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "builder_villager",
+  "version": "${version}",
+  "name": "Builder Villager Mod",
+  "description": "Standalone Builder & Leader (Foreman) villager professions with deposit-slot inventories, rotation-aware build orders, persistent rosters, and zone-split group builds.",
+  "authors": [
+    "BuilderMod Studio"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.buildermod.villager.BuilderVillagerMod"
+    ],
+    "client": [
+      "net.buildermod.villager.BuilderVillagerClient"
+    ]
+  },
+  "mixins": [
+    "builder_villager.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "patchouli": "*"
+  }
+}

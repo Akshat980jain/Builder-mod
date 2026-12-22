@@ -1,0 +1,27 @@
+{
+  "name": "Welcome & Crafting Recipes",
+  "category": "builder_villager:profession",
+  "icon": "builder_villager:builder_guide",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Welcome to the Builder Villager Mod! Place a Builder’s Workbench near an unemployed villager to assign a Builder, or a Foreman’s Desk to assign a Leader who manages a crew of up to 8 Builders."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "builder_villager:builders_workbench",
+      "text": "Place on flat ground to create a Builder job site (radius 48, max 1 villager)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "builder_villager:foremans_desk",
+      "text": "Place near an unemployed villager to create a Leader (Foreman) job site."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "builder_villager:builder_guide",
+      "text": "Craft a replacement Builder’s Guide anytime if lost."
+    }
+  ]
+}

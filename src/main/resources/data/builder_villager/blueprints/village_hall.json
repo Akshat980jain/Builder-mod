@@ -1,0 +1,51 @@
+{
+  "id": "builder:village_hall",
+  "display_name": "Village Hall",
+  "category": "Housing",
+  "tier": "Large",
+  "footprint": {
+    "width": 12,
+    "length": 7,
+    "height": 6
+  },
+  "front_facing": "N",
+  "is_farm": false,
+  "materials": [
+    {
+      "item": "minecraft:dark_oak_stairs",
+      "count": 96
+    },
+    {
+      "item": "minecraft:oak_planks",
+      "count": 60
+    },
+    {
+      "item": "minecraft:stone_bricks",
+      "count": 42
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 42
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 24
+    },
+    {
+      "item": "minecraft:spruce_planks",
+      "count": 24
+    },
+    {
+      "item": "minecraft:glass_pane",
+      "count": 14
+    },
+    {
+      "item": "minecraft:oak_door",
+      "count": 2
+    },
+    {
+      "item": "minecraft:torch",
+      "count": 2
+    }
+  ]
+}

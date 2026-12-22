@@ -1,0 +1,6 @@
+{
+  "name": "5. While a Build Is in Progress",
+  "description": "Tick-batched placement, obstructions, and death rules",
+  "icon": "builder_villager:builders_workbench",
+  "sortnum": 5
+}

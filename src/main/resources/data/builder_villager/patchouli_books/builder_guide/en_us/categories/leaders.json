@@ -1,0 +1,7 @@
+{
+  "name": "6. Leaders & Crews",
+  "description": "Foreman’s Desk, persistent rosters, and parallel zone splitting",
+  "icon": "builder_villager:foremans_desk",
+  "sortnum": 6,
+  "advancement": "builder_villager:completed_solo_build"
+}

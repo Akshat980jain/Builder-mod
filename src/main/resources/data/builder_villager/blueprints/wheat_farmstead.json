@@ -1,0 +1,43 @@
+{
+  "id": "builder:wheat_farmstead",
+  "display_name": "Wheat Farmstead",
+  "category": "Farms",
+  "tier": "Medium",
+  "footprint": {
+    "width": 9,
+    "length": 7,
+    "height": 2
+  },
+  "front_facing": "N",
+  "is_farm": true,
+  "materials": [
+    {
+      "item": "minecraft:farmland",
+      "count": 30
+    },
+    {
+      "item": "minecraft:wheat_seeds",
+      "count": 30
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 27
+    },
+    {
+      "item": "minecraft:fence",
+      "count": 27
+    },
+    {
+      "item": "minecraft:water_bucket",
+      "count": 5
+    },
+    {
+      "item": "minecraft:torch",
+      "count": 2
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "3. Commanding a Build",
+  "description": "Single-screen build-order workflow",
+  "icon": "builder_villager:builders_workbench",
+  "sortnum": 3
+}

@@ -1,0 +1,15 @@
+{
+  "name": "What a Leader Is & the Foreman’s Desk",
+  "category": "builder_villager:leaders",
+  "icon": "builder_villager:builder_guide",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A Leader (Foreman) is its own villager profession tied to the Foreman’s Desk job-site block. Unlike a Builder, a Leader never swings tools itself — it holds the unified build-order GUI, the reserved material pool, and a persistent roster of Builders."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Regular Builders can still be commanded solo the classic way. The Leader system is purely additive."
+    }
+  ]
+}

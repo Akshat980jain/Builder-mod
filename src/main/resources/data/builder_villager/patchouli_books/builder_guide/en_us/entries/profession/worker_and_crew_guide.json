@@ -1,0 +1,23 @@
+{
+  "name": "Making Workers & Recruiting Crews",
+  "category": "builder_villager:profession",
+  "icon": "builder_villager:foremans_desk",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Stage A: Make a Builder Worker",
+      "text": "1. Craft & place a Builder’s Workbench on flat ground.$(br)2. Bring an unemployed villager within 48 blocks (not a nitwit and no prior trades).$(br)3. Wait during work hours for green particles — the villager claims the bench (1 per block) and puts on the Builder outfit.$(br)4. Right-click to open the solo Build-Order GUI."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stage B: Foreman & Crew Roster",
+      "text": "1. Place a Foreman’s Desk near an unemployed villager so they become a Foreman (Leader).$(br)2. Right-click the Foreman to open the Roster GUI.$(br)3. Press Recruit Builder and click any free Builder worker to link them (max 8 per Foreman; exclusive to one Foreman).$(br)4. Use Dismiss in the roster list to unlink safely anytime."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "If a Villager Ignores the Block",
+      "text": "Check all four conditions:$(br)- Villager must have no prior trades (locked villagers keep their job).$(br)- Nitwits (green robes) never take jobs.$(br)- Claiming happens during daytime work hours.$(br)- Keep them within 48 blocks of an unclaimed workstation."
+    }
+  ]
+}

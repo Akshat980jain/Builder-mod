@@ -1,0 +1,6 @@
+{
+  "name": "2. Giving a Builder Materials",
+  "description": "Inventory, deposit slots, and surplus handling",
+  "icon": "builder_villager:builders_workbench",
+  "sortnum": 2
+}
