@@ -96,19 +96,24 @@ public final class BuilderVillagerClient implements ClientModInitializer {
       content: `package ${PKG}.registry;
 
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.item.BuilderGuideItem;
 
@@ -125,7 +130,15 @@ public final class ModBlocks {
             .setId(WORKBENCH_KEY)
             .strength(2.5f)
             .noOcclusion()
-            .sound(SoundType.WOOD))
+            .sound(SoundType.WOOD)) {
+            @Override
+            public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+                super.setPlacedBy(level, pos, state, placer, stack);
+                if (!level.isClientSide() && placer instanceof Player player) {
+                    grantGuideBookOnce(player);
+                }
+            }
+        }
     );
 
     public static final Block FOREMANS_DESK = Registry.register(
@@ -151,7 +164,11 @@ public final class ModBlocks {
 
     private static Item registerBlockItem(String name, Block block) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, BuilderVillagerMod.id(name));
-        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, new Item.Properties().setId(key)));
+        return Registry.register(
+            BuiltInRegistries.ITEM,
+            key,
+            new BlockItem(block, new Item.Properties().useBlockDescriptionPrefix().setId(key))
+        );
     }
 
     public static void grantGuideBookOnce(Player player) {
@@ -214,15 +231,15 @@ public final class ModProfessions {
     public static VillagerProfession LEADER;
 
     public static void register() {
-        // Max claimants = 1, search radius = 48 (vanilla workstation convention)
+        // Max tickets = 1, validRange = 1 (vanilla workstation convention; AcquirePoi scans 48 blocks)
         BUILDER_POI = PoiHelper.register(
             BuilderVillagerMod.id("builder_poi"),
-            1, 48,
+            1, 1,
             ModBlocks.BUILDERS_WORKBENCH
         );
         LEADER_POI = PoiHelper.register(
             BuilderVillagerMod.id("leader_poi"),
-            1, 48,
+            1, 1,
             ModBlocks.FOREMANS_DESK
         );
 

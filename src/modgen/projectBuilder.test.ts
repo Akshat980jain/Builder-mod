@@ -168,9 +168,13 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
 
   const byPath = new Map(javaFiles.map((f) => [f.path, f.content]));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('PoiHelper.register'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('1, 1,'));
+  assert.ok(!byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('1, 48,'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModProfessions.java')?.includes('Int2ObjectMaps.emptyMap()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModScreenHandlers.java')?.includes('ExtendedMenuType'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('CreativeModeTabEvents'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('useBlockDescriptionPrefix()'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('public void setPlacedBy('));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 196, 204)'));
@@ -180,5 +184,22 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
   assert.ok(!byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('getTags()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java')?.includes('addAdditionalSaveData'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java')?.includes('getTextureLocation'));
+});
+
+test('includes Minecraft 26.2 client item definition JSONs for both blocks and the guide book', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+  const expected: Array<[string, string]> = [
+    ['src/main/resources/assets/builder_villager/items/builders_workbench.json', 'builder_villager:block/builders_workbench'],
+    ['src/main/resources/assets/builder_villager/items/foremans_desk.json', 'builder_villager:block/foremans_desk'],
+    ['src/main/resources/assets/builder_villager/items/builder_guide.json', 'builder_villager:item/builder_guide'],
+  ];
+  for (const [path, model] of expected) {
+    const raw = byPath.get(path);
+    assert.ok(raw, `missing client item definition ${path}`);
+    const parsed = JSON.parse(raw) as { model: { type: string; model: string } };
+    assert.equal(parsed.model.type, 'minecraft:model');
+    assert.equal(parsed.model.model, model);
+  }
 });
 

@@ -31,15 +31,15 @@ public final class ModProfessions {
     public static VillagerProfession LEADER;
 
     public static void register() {
-        // Max claimants = 1, search radius = 48 (vanilla workstation convention)
+        // Max tickets = 1, validRange = 1 (vanilla workstation convention; AcquirePoi scans 48 blocks)
         BUILDER_POI = PoiHelper.register(
             BuilderVillagerMod.id("builder_poi"),
-            1, 48,
+            1, 1,
             ModBlocks.BUILDERS_WORKBENCH
         );
         LEADER_POI = PoiHelper.register(
             BuilderVillagerMod.id("leader_poi"),
-            1, 48,
+            1, 1,
             ModBlocks.FOREMANS_DESK
         );
 

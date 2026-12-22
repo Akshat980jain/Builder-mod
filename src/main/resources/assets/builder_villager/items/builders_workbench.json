@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "builder_villager:block/builders_workbench"
+  }
+}

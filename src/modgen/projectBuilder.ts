@@ -427,6 +427,39 @@ function buildResourceJsonFiles(opts: ModBundleOptions): ModFileEntry[] {
       ),
     },
     {
+      path: `src/main/resources/assets/${id}/items/builders_workbench.json`,
+      language: 'json',
+      category: 'Assets & Guide JSON',
+      description: "Minecraft 26.2 client item definition routing Builder's Workbench to its block model.",
+      content: JSON.stringify(
+        { model: { type: 'minecraft:model', model: `${id}:block/builders_workbench` } },
+        null,
+        2
+      ),
+    },
+    {
+      path: `src/main/resources/assets/${id}/items/foremans_desk.json`,
+      language: 'json',
+      category: 'Assets & Guide JSON',
+      description: "Minecraft 26.2 client item definition routing Foreman's Desk to its block model.",
+      content: JSON.stringify(
+        { model: { type: 'minecraft:model', model: `${id}:block/foremans_desk` } },
+        null,
+        2
+      ),
+    },
+    {
+      path: `src/main/resources/assets/${id}/items/builder_guide.json`,
+      language: 'json',
+      category: 'Assets & Guide JSON',
+      description: "Minecraft 26.2 client item definition routing Builder's Guide to its item model.",
+      content: JSON.stringify(
+        { model: { type: 'minecraft:model', model: `${id}:item/builder_guide` } },
+        null,
+        2
+      ),
+    },
+    {
       path: `src/main/resources/data/${id}/recipe/builders_workbench.json`,
       language: 'json',
       category: 'Assets & Guide JSON',

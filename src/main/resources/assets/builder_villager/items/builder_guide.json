@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "builder_villager:item/builder_guide"
+  }
+}
