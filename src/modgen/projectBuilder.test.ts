@@ -32,12 +32,13 @@ test('generated mod includes required Fabric 26.2 entrypoints, mixins, POIs, and
     files.find((f) => f.path === 'src/main/resources/builder_villager.mixins.json')!.content
   ) as { mixins: string[]; client: string[] };
   assert.deepEqual(mixinsConfig.mixins, ['VillagerEntityMixin']);
-  assert.deepEqual(mixinsConfig.client, ['VillagerEntityRendererMixin']);
+  assert.deepEqual(mixinsConfig.client, ['VillagerEntityRendererMixin', 'VillagerProfessionLayerMixin']);
   assert.ok(paths.has('src/main/java/net/buildermod/villager/state/VillagerAccessor.java'));
   assert.ok(!paths.has('src/main/java/net/buildermod/villager/mixin/VillagerAccessor.java'));
   assert.ok(paths.has('src/main/resources/data/minecraft/tags/point_of_interest_type/acquirable_job_site.json'));
   assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java'));
   assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java'));
+  assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerProfessionLayerMixin.java'));
 
   // Guide book should remain strictly Builder/Leader only
   const guideFiles = files.filter((f) => f.path.includes('patchouli_books'));
@@ -157,7 +158,7 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.5.0 wrapper, .gitign
 test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric API 0.161.2+26.2 APIs (zero Yarn imports)', () => {
   const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
   const javaFiles = files.filter((f) => f.language === 'java');
-  assert.equal(javaFiles.length, 26, `expected 26 Java files, got ${javaFiles.length}`);
+  assert.equal(javaFiles.length, 27, `expected 27 Java files, got ${javaFiles.length}`);
 
   const yarnPattern =
     /\b(net\.minecraft\.(block|entity\.(passive|player|damage|ai\.goal)|inventory|item\.(Item|Items|BlockItem|ItemGroup)|nbt|registry|screen|sound|text|util\.(Identifier|ActionResult|Hand|BlockRotation|math)|village|world\.(World|poi))|DrawContext|HandledScreen|ItemGroupEvents|PointOfInterestHelper|ExtendedScreenHandlerType|NbtCompound|NbtList|BlockSoundGroup|PacketCodec|RegistryByteBuf|playC2S|shouldPause)\b/;
@@ -223,7 +224,7 @@ test('command panel is Leader-only with 27-slot persistent storage, overflow saf
   const screen = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java') ?? '';
   assert.ok(screen.includes('Check Site'));
   assert.ok(screen.includes('Recruit'));
-  assert.ok(screen.includes('Start'));
+  assert.ok(screen.includes('Start Build'));
   assert.ok(screen.includes('Cancel'));
   assert.ok(screen.includes('Materials'));
   assert.ok(screen.includes('Dismiss All'));

@@ -1340,7 +1340,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import ${PKG}.net.ModPayloads;
@@ -1419,11 +1418,11 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         this.addRenderableWidget(
             Button.builder(Component.literal("Recruit"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.RecruitNearestC2S(this.menu.entityId))
-            ).bounds(x + 8, y + 54, 51, 16).build()
+            ).bounds(x + 8, y + 54, 46, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Start"), btn -> {
+            Button.builder(Component.literal("Start Build"), btn -> {
                 if (this.minecraft != null && this.minecraft.player != null) {
                     ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
                         this.menu.entityId,
@@ -1432,13 +1431,13 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                         DIRECTIONS[directionIndex]
                     ));
                 }
-            }).bounds(x + 62, y + 54, 52, 16).build()
+            }).bounds(x + 57, y + 54, 62, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Cancel"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.CancelOrderC2S(this.menu.entityId))
-            ).bounds(x + 117, y + 54, 51, 16).build()
+            ).bounds(x + 122, y + 54, 46, 16).build()
         );
 
         // Row 4: Materials Checklist (or Creative free status) & Dismiss All crew
@@ -2323,6 +2322,51 @@ public abstract class VillagerEntityRendererMixin {
                 cir.setReturnValue(LEADER_TEX);
             } else if (state.villagerData.profession().is(ModProfessions.BUILDER_KEY)) {
                 cir.setReturnValue(BUILDER_TEX);
+            }
+        }
+    }
+}
+`,
+    },
+    {
+      path: `${BASE}/mixin/VillagerProfessionLayerMixin.java`,
+      language: 'java',
+      category: 'Mixins',
+      description: 'Hides vanilla biome/profession overlay layer for Builder and Leader villagers so custom bob_builder.png and leader_builder.png skins render cleanly without missing texture or robe occlusion.',
+      content: `package ${PKG}.mixin;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.VillagerDataHolderRenderState;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ${PKG}.registry.ModProfessions;
+
+@Mixin(VillagerProfessionLayer.class)
+public abstract class VillagerProfessionLayerMixin {
+    @Inject(
+        method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;FF)V",
+        at = @At("HEAD"),
+        cancellable = true
+    )
+    private void builderMod$hideVanillaOverlay(
+        PoseStack poseStack,
+        SubmitNodeCollector submitNodeCollector,
+        int lightCoords,
+        LivingEntityRenderState state,
+        float yRot,
+        float xRot,
+        CallbackInfo ci
+    ) {
+        if (state instanceof VillagerDataHolderRenderState holder) {
+            VillagerData data = holder.getVillagerData();
+            if (data != null && (data.profession().is(ModProfessions.LEADER_KEY) || data.profession().is(ModProfessions.BUILDER_KEY))) {
+                ci.cancel();
             }
         }
     }

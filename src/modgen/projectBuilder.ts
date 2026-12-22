@@ -323,7 +323,7 @@ function buildResourceJsonFiles(opts: ModBundleOptions): ModFileEntry[] {
       path: `src/main/resources/${id}.mixins.json`,
       language: 'json',
       category: 'Mixins',
-      description: 'Mixin configuration registering VillagerEntityMixin and VillagerEntityRendererMixin.',
+      description: 'Mixin configuration registering VillagerEntityMixin, VillagerEntityRendererMixin, and VillagerProfessionLayerMixin.',
       content: JSON.stringify(
         {
           required: true,
@@ -331,7 +331,7 @@ function buildResourceJsonFiles(opts: ModBundleOptions): ModFileEntry[] {
           package: 'net.buildermod.villager.mixin',
           compatibilityLevel: `JAVA_${opts.javaVersion}`,
           mixins: ['VillagerEntityMixin'],
-          client: ['VillagerEntityRendererMixin'],
+          client: ['VillagerEntityRendererMixin', 'VillagerProfessionLayerMixin'],
           injectors: {
             defaultRequire: 1,
           },

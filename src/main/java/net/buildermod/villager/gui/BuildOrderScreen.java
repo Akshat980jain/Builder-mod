@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.buildermod.villager.net.ModPayloads;
@@ -83,11 +82,11 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         this.addRenderableWidget(
             Button.builder(Component.literal("Recruit"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.RecruitNearestC2S(this.menu.entityId))
-            ).bounds(x + 8, y + 54, 51, 16).build()
+            ).bounds(x + 8, y + 54, 46, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Start"), btn -> {
+            Button.builder(Component.literal("Start Build"), btn -> {
                 if (this.minecraft != null && this.minecraft.player != null) {
                     ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
                         this.menu.entityId,
@@ -96,13 +95,13 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                         DIRECTIONS[directionIndex]
                     ));
                 }
-            }).bounds(x + 62, y + 54, 52, 16).build()
+            }).bounds(x + 57, y + 54, 62, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Cancel"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.CancelOrderC2S(this.menu.entityId))
-            ).bounds(x + 117, y + 54, 51, 16).build()
+            ).bounds(x + 122, y + 54, 46, 16).build()
         );
 
         // Row 4: Materials Checklist (or Creative free status) & Dismiss All crew
