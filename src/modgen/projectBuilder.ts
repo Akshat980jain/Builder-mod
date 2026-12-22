@@ -38,12 +38,18 @@ archives_base_name=${opts.modId}
       path: '.gitignore',
       language: 'properties',
       category: 'Gradle & Config',
-      description: 'Keeps build outputs, Gradle caches, and IDE files out of your GitHub repository.',
+      description: 'Keeps build outputs, Gradle caches, and IDE files out of your GitHub repository while keeping the Gradle wrapper committed.',
       content: `# Gradle & build outputs
 .gradle/
 build/
 run/
 out/
+
+# Keep the Gradle wrapper committed for CI builds
+!gradlew
+!gradlew.bat
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
 
 # IDE metadata
 .idea/
@@ -61,10 +67,25 @@ Thumbs.db
 `,
     },
     {
+      path: 'gradle/wrapper/gradle-wrapper.properties',
+      language: 'properties',
+      category: 'Gradle & Config',
+      description: 'Pins Gradle 9.1.0 (first Gradle release with native Java 25 JVM support for Minecraft 26.2 + Fabric Loom) with SHA-256 verification.',
+      content: `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-9.1.0-bin.zip
+distributionSha256Sum=a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+`,
+    },
+    {
       path: '.github/workflows/build.yml',
       language: 'yaml',
       category: 'Gradle & Config',
-      description: 'GitHub Actions cloud build workflow (JDK 25, Gradle cache, manual trigger, uploads compiled mod-jar artifact).',
+      description: 'GitHub Actions cloud build workflow (JDK 25, Gradle cache, bundled gradlew, manual trigger, uploads compiled mod-jar artifact).',
       content: `name: Build Mod
 
 on:
@@ -96,24 +117,11 @@ jobs:
           restore-keys: |
             \${{ runner.os }}-gradle-
 
-      - name: Set up Gradle (used if gradlew is not committed yet)
-        if: hashFiles('gradlew') == ''
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.0'
-          cache-read-only: false
-
       - name: Make gradlew executable
-        if: hashFiles('gradlew') != ''
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: |
-          if [ -f ./gradlew ]; then
-            ./gradlew build
-          else
-            gradle build
-          fi
+        run: ./gradlew build
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
@@ -217,13 +225,13 @@ This archive is a complete Fabric Gradle project exported from **Foreman's Desk 
 
 ## Option 1: Build in the Cloud with GitHub Actions (Recommended)
 
-A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`** (configured for **Java ${opts.javaVersion} / Temurin**, **Gradle caching**, and manual **\`workflow_dispatch\`** runs). Works even if you haven't committed \`gradlew\` yet!
+A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`** along with the full **Gradle 9.1.0 wrapper** (\`gradlew\`, \`gradlew.bat\`, \`gradle/wrapper/gradle-wrapper.jar\`, and \`gradle/wrapper/gradle-wrapper.properties\`). Because this mod targets **Java ${opts.javaVersion}**, Gradle **9.1.0** is pinned (Gradle 8.x and 9.0 do not support running the Gradle JVM on Java 25).
 
 1. **Push this extracted folder to a GitHub repository** (public repos get unlimited free Actions minutes; private repos get 2,000 free minutes/month):
    \`\`\`bash
    git init
    git add .
-   git commit -m "Add Builder Villager mod and CI build"
+   git commit -m "Add Builder Villager mod, Gradle wrapper, and CI build"
    git branch -M main
    git remote add origin https://github.com/<your-user>/<your-repo>.git
    git push -u origin main
@@ -238,14 +246,11 @@ A ready-to-run workflow is already included at **\`.github/workflows/build.yml\`
 
 ---
 
-## Option 2: Build Locally (JDK ${opts.javaVersion} + Gradle 9)
+## Option 2: Build Locally (JDK ${opts.javaVersion} + Bundled Gradle 9.1.0 Wrapper)
 
 \`\`\`bash
 # 1. Extract this ZIP into a clean folder and open a terminal inside it
-# 2. (If no gradlew exists yet) generate the wrapper:
-gradle wrapper --gradle-version 9.0
-
-# 3. Compile the mod:
+# 2. Run the bundled Gradle wrapper directly (no separate Gradle install needed):
 ./gradlew build          # macOS / Linux
 gradlew.bat build        # Windows
 \`\`\`
@@ -674,15 +679,40 @@ export interface BinaryAssetEntry {
   label: string;
   sizeNote: string;
   sourceUrl: string;
+  kind?: 'texture' | 'wrapper';
+  executable?: boolean;
 }
 
 export function getBundledBinaryAssets(opts: ModBundleOptions): BinaryAssetEntry[] {
   const assets: BinaryAssetEntry[] = [
     {
+      path: 'gradlew',
+      label: 'Unix/Linux Gradle Wrapper Script (Gradle 9.1.0)',
+      sizeNote: '8.4 KB · POSIX sh (+x)',
+      sourceUrl: '/gradle-wrapper/gradlew',
+      kind: 'wrapper',
+      executable: true,
+    },
+    {
+      path: 'gradlew.bat',
+      label: 'Windows Gradle Wrapper Batch Script (Gradle 9.1.0)',
+      sizeNote: '2.8 KB · DOS batch',
+      sourceUrl: '/gradle-wrapper/gradlew.bat',
+      kind: 'wrapper',
+    },
+    {
+      path: 'gradle/wrapper/gradle-wrapper.jar',
+      label: 'Gradle 9.1.0 Wrapper JAR (SHA-256 verified)',
+      sizeNote: '45 KB · Official binary',
+      sourceUrl: '/gradle-wrapper/gradle-wrapper.jar',
+      kind: 'wrapper',
+    },
+    {
       path: `src/main/resources/assets/${opts.modId}/textures/entity/leader_builder.png`,
       label: 'Leader_Builder.png (Foreman)',
       sizeNote: '64×64 RGBA · Player UV',
       sourceUrl: LEADER_SKIN_URL,
+      kind: 'texture',
     },
     {
       path: `src/main/resources/assets/${opts.modId}/textures/entity/bob_builder.png`,
@@ -760,7 +790,11 @@ export async function buildModZipBlob(opts: ModBundleOptions): Promise<{ blob: B
         const res = await fetch(asset.sourceUrl);
         if (res.ok) {
           const buf = await res.arrayBuffer();
-          root.file(asset.path, buf);
+          root.file(
+            asset.path,
+            buf,
+            asset.executable ? { unixPermissions: '755' } : undefined
+          );
           binaryCount++;
         }
       }
@@ -769,7 +803,7 @@ export async function buildModZipBlob(opts: ModBundleOptions): Promise<{ blob: B
     }
   }
 
-  const blob = await zip.generateAsync({ type: 'blob' });
+  const blob = await zip.generateAsync({ type: 'blob', platform: 'UNIX' });
   return { blob, fileCount: textFiles.length + binaryCount };
 }
 

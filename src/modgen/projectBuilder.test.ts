@@ -89,7 +89,7 @@ test('all 3 crafting recipes and Stage A/B worker guide exist in JSON, Patchouli
   assert.ok(workerPatchouli.includes('Nitwits'));
 });
 
-test('bundles GitHub Actions cloud build workflow, .gitignore, and Gradle speedups', () => {
+test('bundles GitHub Actions cloud build workflow, Gradle 9.1.0 wrapper, .gitignore, and Gradle speedups', () => {
   const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
 
@@ -99,11 +99,25 @@ test('bundles GitHub Actions cloud build workflow, .gitignore, and Gradle speedu
   assert.ok(workflow.includes('workflow_dispatch'), 'workflow must support manual trigger');
   assert.ok(workflow.includes('actions/cache@v4'), 'workflow must cache Gradle packages');
   assert.ok(workflow.includes('~/.gradle/caches'), 'workflow must cache ~/.gradle/caches');
-  assert.ok(workflow.includes('chmod +x gradlew'), 'workflow must chmod +x gradlew when present');
-  assert.ok(workflow.includes('gradle build'), 'workflow must fallback to gradle build when gradlew is absent');
+  assert.ok(workflow.includes('chmod +x gradlew'), 'workflow must chmod +x gradlew');
+  assert.ok(workflow.includes('./gradlew build'), 'workflow must run ./gradlew build');
   assert.ok(workflow.includes('actions/upload-artifact@v4'), 'workflow must upload artifact');
   assert.ok(workflow.includes('name: mod-jar'), 'artifact name must be mod-jar');
   assert.ok(workflow.includes('path: build/libs/*.jar'), 'artifact path must match build/libs/*.jar');
+
+  const wrapperProps = byPath.get('gradle/wrapper/gradle-wrapper.properties');
+  assert.ok(wrapperProps, 'missing gradle/wrapper/gradle-wrapper.properties');
+  assert.ok(wrapperProps.includes('gradle-9.1.0-bin.zip'), 'wrapper must pin Gradle 9.1.0 for Java 25');
+  assert.ok(
+    wrapperProps.includes('distributionSha256Sum=a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806'),
+    'wrapper properties must include verified SHA-256'
+  );
+
+  const binaryAssets = getBundledBinaryAssets(DEFAULT_MOD_OPTIONS);
+  const assetByPath = new Map(binaryAssets.map((a) => [a.path, a]));
+  assert.equal(assetByPath.get('gradlew')?.executable, true, 'gradlew must be marked executable');
+  assert.ok(assetByPath.has('gradlew.bat'), 'gradlew.bat must be bundled');
+  assert.ok(assetByPath.has('gradle/wrapper/gradle-wrapper.jar'), 'gradle-wrapper.jar must be bundled');
 
   const gradleProps = byPath.get('gradle.properties');
   assert.ok(gradleProps, 'missing gradle.properties');
@@ -115,4 +129,8 @@ test('bundles GitHub Actions cloud build workflow, .gitignore, and Gradle speedu
   assert.ok(gitignore, 'missing .gitignore');
   assert.ok(gitignore.includes('build/'));
   assert.ok(gitignore.includes('.gradle/'));
+  assert.ok(!/^gradle\/?$/m.test(gitignore), '.gitignore must not exclude gradle/');
+  assert.ok(!/^gradlew(\.bat)?$/m.test(gitignore), '.gitignore must not exclude gradlew scripts');
+  assert.ok(gitignore.includes('!gradle/wrapper/gradle-wrapper.jar'));
+  assert.ok(gitignore.includes('!gradlew'));
 });

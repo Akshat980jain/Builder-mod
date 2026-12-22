@@ -224,9 +224,14 @@ export function OverviewView({
               </h3>
               <p className="text-sm text-[#535F59] leading-relaxed">
                 The exported{' '}
-                <span className="font-mono-num text-xs text-[#1E2824]">.zip</span> now includes{' '}
+                <span className="font-mono-num text-xs text-[#1E2824]">.zip</span> includes the full{' '}
+                <span className="font-mono-num text-xs text-[#1E2824]">Gradle 9.1.0</span> wrapper (
+                <span className="font-mono-num text-xs text-[#1E2824]">gradlew</span>,{' '}
+                <span className="font-mono-num text-xs text-[#1E2824]">.bat</span>,{' '}
+                <span className="font-mono-num text-xs text-[#1E2824]">wrapper.jar</span>,{' '}
+                <span className="font-mono-num text-xs text-[#1E2824]">.properties</span>) and{' '}
                 <span className="font-mono-num text-xs text-[#1E2824]">.github/workflows/build.yml</span>{' '}
-                (JDK 25, Gradle cache, manual trigger, uploads <span className="font-mono-num text-xs text-[#1E2824]">mod-jar.zip</span>) plus daemon/parallel speedups for local builds.
+                for JDK 25 cloud builds.
               </p>
             </div>
             <button

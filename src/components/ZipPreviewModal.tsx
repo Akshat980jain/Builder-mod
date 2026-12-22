@@ -30,6 +30,8 @@ export function ZipPreviewModal({
   const totalCount = files.length + binaryAssets.length;
   const javaCount = files.filter((f) => f.language === 'java').length;
   const jsonCount = files.filter((f) => f.language === 'json').length;
+  const wrapperAssets = binaryAssets.filter((a) => a.kind === 'wrapper');
+  const textureAssets = binaryAssets.filter((a) => a.kind !== 'wrapper');
   const workflowFile = files.find((f) => f.path === '.github/workflows/build.yml');
 
   const handleCopyWorkflow = async () => {
@@ -73,8 +75,8 @@ export function ZipPreviewModal({
               </h2>
               <p className="text-xs text-[#5A6660]">
                 {mode === 'preview'
-                  ? `${totalCount} files · ${javaCount} Java classes · ${jsonCount} JSON definitions · ${binaryAssets.length} PNG textures`
-                  : 'Cloud build via GitHub Actions (included) or local JDK 25 & Gradle'}
+                  ? `${totalCount} files · ${javaCount} Java classes · ${jsonCount} JSON · ${textureAssets.length} PNG · ${wrapperAssets.length} Gradle wrapper`
+                  : 'Cloud build via GitHub Actions (bundled Gradle 9.1.0 wrapper) or local JDK 25'}
               </p>
             </div>
           </div>
@@ -118,13 +120,36 @@ export function ZipPreviewModal({
         {/* Body */}
         {mode === 'preview' ? (
           <div className="overflow-y-auto flex-1 divide-y divide-[#EEF2F0]">
-            {/* PNG Assets first */}
+            {/* Bundled Gradle 9.1.0 Wrapper binaries */}
+            {wrapperAssets.length > 0 && (
+              <>
+                <div className="px-5 py-2.5 bg-[#F9FBFA]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64706A]">
+                    Bundled Gradle 9.1.0 Wrapper (Java 25 Ready)
+                  </p>
+                </div>
+                {wrapperAssets.map((asset) => (
+                  <div key={asset.path} className="px-5 py-2.5 flex items-center justify-between gap-4 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Terminal className="w-4 h-4 text-[#16794B] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-mono-num font-medium text-[#111815] truncate">{asset.path}</p>
+                        <p className="text-[#5A6660]">{asset.label}</p>
+                      </div>
+                    </div>
+                    <span className="text-[#5A6660] font-mono-num whitespace-nowrap">{asset.sizeNote}</span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {/* PNG Assets */}
             <div className="px-5 py-2.5 bg-[#F9FBFA]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64706A]">
                 Embedded PNG Textures
               </p>
             </div>
-            {binaryAssets.map((asset) => (
+            {textureAssets.map((asset) => (
               <div key={asset.path} className="px-5 py-2.5 flex items-center justify-between gap-4 text-xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <FileImage className="w-4 h-4 text-[#1D5F9C] shrink-0" />
@@ -199,10 +224,13 @@ export function ZipPreviewModal({
             {buildTarget === 'cloud' ? (
               <div className="space-y-4">
                 <p className="leading-relaxed">
-                  Skip slow local Gradle compiles: the ZIP already bundles{' '}
-                  <span className="font-mono-num text-xs text-[#111815]">.github/workflows/build.yml</span>{' '}
-                  and <span className="font-mono-num text-xs text-[#111815]">.gitignore</span> configured for{' '}
-                  <strong className="text-[#111815]">JDK 25 (Temurin)</strong>, Gradle caching, and a manual trigger button.
+                  The ZIP now bundles the full <strong className="text-[#111815]">Gradle 9.1.0 wrapper</strong> (
+                  <span className="font-mono-num text-xs text-[#111815]">gradlew</span>,{' '}
+                  <span className="font-mono-num text-xs text-[#111815]">gradlew.bat</span>,{' '}
+                  <span className="font-mono-num text-xs text-[#111815]">gradle-wrapper.jar</span>, and{' '}
+                  <span className="font-mono-num text-xs text-[#111815]">gradle-wrapper.properties</span>) alongside{' '}
+                  <span className="font-mono-num text-xs text-[#111815]">.github/workflows/build.yml</span> configured for{' '}
+                  <strong className="text-[#111815]">JDK 25 (Temurin)</strong>. Gradle 9.1.0 is required because Gradle 8.x and 9.0 do not support running on Java 25.
                 </p>
 
                 <ol className="space-y-3.5">
@@ -211,7 +239,7 @@ export function ZipPreviewModal({
                     <pre className="bg-[#131917] text-[#E6ECE9] rounded-lg p-3.5 text-xs font-mono-num overflow-x-auto leading-5">
 {`git init
 git add .
-git commit -m "Add Builder Villager mod and CI build"
+git commit -m "Add Builder Villager mod, Gradle wrapper, and CI build"
 git branch -M main
 git remote add origin https://github.com/<user>/<repo>.git
 git push -u origin main`}
@@ -261,14 +289,14 @@ git push -u origin main`}
             ) : (
               <div className="space-y-4">
                 <p className="leading-relaxed">
-                  Compile locally on your machine with <strong className="text-[#111815]">JDK 25</strong> and Gradle 9:
+                  Compile locally on your machine with <strong className="text-[#111815]">JDK 25</strong> using the bundled <strong className="text-[#111815]">Gradle 9.1.0 wrapper</strong> (no separate Gradle install required):
                 </p>
 
                 <ol className="space-y-3.5">
                   <li className="space-y-1">
-                    <p className="font-semibold text-[#111815]">1. Install JDK 25 &amp; Gradle</p>
+                    <p className="font-semibold text-[#111815]">1. Install JDK 25</p>
                     <p className="text-xs text-[#54605A]">
-                      Install Eclipse Temurin JDK 25 (or open the folder directly in IntelliJ IDEA, which downloads Gradle automatically).
+                      Install Eclipse Temurin JDK 25 (Gradle 9.1.0 is pre-bundled inside the ZIP because Gradle 8.x/9.0 cannot run on Java 25).
                     </p>
                   </li>
                   <li className="space-y-1">
@@ -278,10 +306,9 @@ git push -u origin main`}
                     </p>
                   </li>
                   <li className="space-y-1.5">
-                    <p className="font-semibold text-[#111815]">3. Build with Gradle</p>
+                    <p className="font-semibold text-[#111815]">3. Run the bundled Gradle wrapper</p>
                     <pre className="bg-[#131917] text-[#E6ECE9] rounded-lg p-3.5 text-xs font-mono-num overflow-x-auto leading-5">
-{`gradle wrapper --gradle-version 9.0
-./gradlew build         # macOS / Linux
+{`./gradlew build         # macOS / Linux
 gradlew.bat build       # Windows`}
                     </pre>
                   </li>
