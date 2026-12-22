@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getAllModFiles, getBundledBinaryAssets } from './projectBuilder';
+import { DEFAULT_MOD_OPTIONS } from './types';
+import { WORKSTATION_TEXTURE_SPECS } from './workstationTextures';
+
+test('getAllModFiles produces valid JSON across all generated JSON resources', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  assert.ok(files.length >= 40, `expected >=40 files, got ${files.length}`);
+
+  const jsonFiles = files.filter((f) => f.language === 'json');
+  assert.ok(jsonFiles.length >= 20, 'expected at least 20 JSON files');
+
+  for (const jf of jsonFiles) {
+    assert.doesNotThrow(() => JSON.parse(jf.content), `invalid JSON in ${jf.path}`);
+  }
+});
+
+test('generated mod includes required Fabric 26.2 entrypoints, mixins, POIs, and both PNG skins', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const paths = new Set(files.map((f) => f.path));
+
+  assert.ok(paths.has('build.gradle'));
+  assert.ok(paths.has('gradle.properties'));
+  assert.ok(paths.has('src/main/resources/fabric.mod.json'));
+  assert.ok(paths.has('src/main/resources/builder_villager.mixins.json'));
+  assert.ok(paths.has('src/main/resources/data/minecraft/tags/point_of_interest_type/acquirable_job_site.json'));
+  assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityMixin.java'));
+  assert.ok(paths.has('src/main/java/net/buildermod/villager/mixin/VillagerEntityRendererMixin.java'));
+
+  // Guide book should remain strictly Builder/Leader only
+  const guideFiles = files.filter((f) => f.path.includes('patchouli_books'));
+  assert.ok(guideFiles.length >= 10);
+  for (const gf of guideFiles) {
+    assert.equal(/golem|gender|breeding/i.test(gf.content), false, `unexpected out-of-scope topic in ${gf.path}`);
+  }
+
+  const assets = getBundledBinaryAssets(DEFAULT_MOD_OPTIONS);
+  assert.ok(assets.length >= 2);
+});
+
+test('custom workstation block models define valid multi-element geometry and reference bundled textures', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+  const textureNames = new Set(WORKSTATION_TEXTURE_SPECS.map((s) => s.fileName.replace(/\.png$/, '')));
+
+  for (const slug of ['builders_workbench', 'foremans_desk']) {
+    const raw = byPath.get(`src/main/resources/assets/builder_villager/models/block/${slug}.json`);
+    assert.ok(raw, `missing block model for ${slug}`);
+    const model = JSON.parse(raw) as {
+      textures: Record<string, string>;
+      elements: Array<{ from: [number, number, number]; to: [number, number, number] }>;
+    };
+    assert.ok(Array.isArray(model.elements) && model.elements.length >= 3, `${slug} should have >=3 elements`);
+    for (const el of model.elements) {
+      for (const v of [...el.from, ...el.to]) {
+        assert.ok(v >= -16 && v <= 32, `element coord ${v} out of Minecraft bounds in ${slug}`);
+      }
+    }
+    for (const ref of Object.values(model.textures)) {
+      const name = ref.split('/').pop()!;
+      assert.ok(textureNames.has(name), `model ${slug} references unbundled texture ${ref}`);
+    }
+  }
+});
+
+test('all 3 crafting recipes and Stage A/B worker guide exist in JSON, Patchouli, and Java BuilderGuideScreen', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+
+  for (const slug of ['builders_workbench', 'foremans_desk', 'builder_guide']) {
+    assert.ok(byPath.has(`src/main/resources/data/builder_villager/recipe/${slug}.json`), `missing recipe ${slug}`);
+  }
+
+  const guideScreen = byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java');
+  assert.ok(guideScreen, 'missing BuilderGuideScreen.java');
+  assert.ok(guideScreen.includes('BUILDERS_WORKBENCH_ITEM'), 'workbench recipe missing in Java book');
+  assert.ok(guideScreen.includes('FOREMANS_DESK_ITEM'), 'foremans desk recipe missing in Java book');
+  assert.ok(guideScreen.includes('BUILDER_GUIDE_BOOK'), 'builder guide recipe missing in Java book');
+  assert.ok(guideScreen.includes('Stage A: Make a Builder Worker'), 'Stage A missing in Java book');
+  assert.ok(guideScreen.includes('Stage B: Foreman & Crew Roster'), 'Stage B missing in Java book');
+
+  const workerPatchouli = byPath.get(
+    'src/main/resources/data/builder_villager/patchouli_books/builder_guide/en_us/entries/profession/worker_and_crew_guide.json'
+  );
+  assert.ok(workerPatchouli, 'missing Patchouli worker_and_crew_guide.json');
+  assert.ok(workerPatchouli.includes('Stage A'));
+  assert.ok(workerPatchouli.includes('Stage B'));
+  assert.ok(workerPatchouli.includes('Nitwits'));
+});
+
+test('bundles GitHub Actions cloud build workflow, .gitignore, and Gradle speedups', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+
+  const workflow = byPath.get('.github/workflows/build.yml');
+  assert.ok(workflow, 'missing .github/workflows/build.yml');
+  assert.ok(workflow.includes("java-version: '25'"), 'workflow must target Java 25');
+  assert.ok(workflow.includes('workflow_dispatch'), 'workflow must support manual trigger');
+  assert.ok(workflow.includes('actions/cache@v4'), 'workflow must cache Gradle packages');
+  assert.ok(workflow.includes('~/.gradle/caches'), 'workflow must cache ~/.gradle/caches');
+  assert.ok(workflow.includes('chmod +x gradlew'), 'workflow must chmod +x gradlew when present');
+  assert.ok(workflow.includes('gradle build'), 'workflow must fallback to gradle build when gradlew is absent');
+  assert.ok(workflow.includes('actions/upload-artifact@v4'), 'workflow must upload artifact');
+  assert.ok(workflow.includes('name: mod-jar'), 'artifact name must be mod-jar');
+  assert.ok(workflow.includes('path: build/libs/*.jar'), 'artifact path must match build/libs/*.jar');
+
+  const gradleProps = byPath.get('gradle.properties');
+  assert.ok(gradleProps, 'missing gradle.properties');
+  assert.ok(gradleProps.includes('org.gradle.daemon=true'), 'daemon should be enabled');
+  assert.ok(gradleProps.includes('org.gradle.parallel=true'), 'parallel should be enabled');
+  assert.ok(gradleProps.includes('org.gradle.caching=true'), 'caching should be enabled');
+
+  const gitignore = byPath.get('.gitignore');
+  assert.ok(gitignore, 'missing .gitignore');
+  assert.ok(gitignore.includes('build/'));
+  assert.ok(gitignore.includes('.gradle/'));
+});

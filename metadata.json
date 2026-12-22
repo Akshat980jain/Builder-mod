@@ -1,0 +1,6 @@
+{
+  "name": "Foreman's Desk",
+  "description": "Interactive 3D simulator and field guide for the Minecraft Builder Villager Mod, featuring solo builders, persistent Leader & Crew rosters, zone-splitting, and the in-game guide book.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
