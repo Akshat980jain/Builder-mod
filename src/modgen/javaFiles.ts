@@ -15,16 +15,28 @@ export function buildJavaFiles(opts: ModBundleOptions): ModFileEntry[] {
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ${PKG}.blueprint.BlueprintRegistry;
+import ${PKG}.gui.BuildOrderScreenHandler;
 import ${PKG}.net.ModPayloads;
 import ${PKG}.registry.ModBlocks;
 import ${PKG}.registry.ModProfessions;
 import ${PKG}.registry.ModScreenHandlers;
+import ${PKG}.state.BuilderInventory;
 import ${PKG}.state.ReservationManager;
+import ${PKG}.state.VillagerAccessor;
 
 public final class BuilderVillagerMod implements ModInitializer {
     public static final String MOD_ID = "${opts.modId}";
@@ -57,6 +69,43 @@ public final class BuilderVillagerMod implements ModInitializer {
                 ModBlocks.grantGuideBookOnce(player);
             }
             return InteractionResult.PASS;
+        });
+
+        // Open the Builder / Foreman interaction panel when right-clicking a Builder or Leader villager
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (player.isSpectator() || hand != InteractionHand.MAIN_HAND || !(entity instanceof Villager villager)) {
+                return InteractionResult.PASS;
+            }
+            boolean isLeader = villager.getVillagerData().profession().is(ModProfessions.LEADER_KEY);
+            boolean isBuilder = villager.getVillagerData().profession().is(ModProfessions.BUILDER_KEY);
+            if (!isLeader && !isBuilder) {
+                return InteractionResult.PASS;
+            }
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                VillagerAccessor accessor = (VillagerAccessor) villager;
+                BuilderInventory targetInv = isLeader
+                    ? accessor.builderMod$getLeaderData().inventory
+                    : accessor.builderMod$getBuilderData().inventory;
+                Component title = Component.literal(isLeader ? "Foreman's Command Panel" : "Builder's Order Panel");
+                int entityId = villager.getId();
+                serverPlayer.openMenu(new ExtendedMenuProvider<ModScreenHandlers.OpenPayload>() {
+                    @Override
+                    public ModScreenHandlers.OpenPayload getScreenOpeningData(ServerPlayer sp) {
+                        return new ModScreenHandlers.OpenPayload(entityId, isLeader);
+                    }
+
+                    @Override
+                    public Component getDisplayName() {
+                        return title;
+                    }
+
+                    @Override
+                    public AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player p) {
+                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, isLeader);
+                    }
+                });
+            }
+            return InteractionResult.SUCCESS;
         });
     }
 }
@@ -1174,21 +1223,124 @@ public final class BuildOrderScreenHandler extends AbstractContainerMenu {
       description: 'Single-screen unified Build-Order GUI client renderer (blueprint picker, coordinates, N/E/S/W, Check Location, Start, Cancel).',
       content: `package ${PKG}.gui;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import ${PKG}.net.ModPayloads;
 
 public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderScreenHandler> {
+    private static final String[] BLUEPRINT_IDS = {
+        "builder_villager:oak_cottage",
+        "builder_villager:small_house",
+        "builder_villager:wheat_farmstead",
+        "builder_villager:storage_barn",
+        "builder_villager:watchtower",
+        "builder_villager:village_hall"
+    };
+    private static final String[] BLUEPRINT_LABELS = {
+        "Oak Cottage (S · 1)",
+        "Small House (S · 1)",
+        "Wheat Farm (S · 1)",
+        "Storage Barn (M · 3)",
+        "Watchtower (M · 3)",
+        "Village Hall (L · 6)"
+    };
+    private static final String[] DIRECTIONS = { "N", "E", "S", "W" };
+
+    private int blueprintIndex = 0;
+    private int directionIndex = 0;
+    private Button blueprintBtn;
+    private Button facingBtn;
+
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title, 196, 204);
     }
 
     @Override
+    protected void init() {
+        super.init();
+        int x = this.leftPos;
+        int y = this.topPos;
+
+        blueprintBtn = this.addRenderableWidget(
+            Button.builder(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]), btn -> {
+                blueprintIndex = (blueprintIndex + 1) % BLUEPRINT_IDS.length;
+                btn.setMessage(Component.literal("Plan: " + BLUEPRINT_LABELS[blueprintIndex]));
+            }).bounds(x + 8, y + 24, 180, 18).build()
+        );
+
+        facingBtn = this.addRenderableWidget(
+            Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
+                directionIndex = (directionIndex + 1) % DIRECTIONS.length;
+                btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
+            }).bounds(x + 8, y + 46, 56, 18).build()
+        );
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Check Site"), btn -> {
+                if (this.minecraft != null && this.minecraft.player != null) {
+                    BlockPos pos = this.minecraft.player.blockPosition();
+                    ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
+                        this.menu.entityId,
+                        BLUEPRINT_IDS[blueprintIndex],
+                        pos,
+                        DIRECTIONS[directionIndex]
+                    ));
+                }
+            }).bounds(x + 68, y + 46, 68, 18).build()
+        );
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Guide"), btn -> {
+                if (this.minecraft != null) {
+                    this.minecraft.gui.setScreen(new BuilderGuideScreen());
+                }
+            }).bounds(x + 140, y + 46, 48, 18).build()
+        );
+    }
+
+    @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractBackground(graphics, mouseX, mouseY, delta);
-        graphics.fill(this.leftPos, this.topPos, this.leftPos + this.imageWidth, this.topPos + this.imageHeight, 0xFFF4F1EA);
-        graphics.outline(this.leftPos, this.topPos, this.imageWidth, this.imageHeight, 0xFF8B7E68);
+        int x = this.leftPos;
+        int y = this.topPos;
+
+        // Blueprint & Brass outer frame + parchment body
+        graphics.fill(x - 1, y - 1, x + this.imageWidth + 1, y + this.imageHeight + 1, 0xFF245075);
+        graphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, 0xFFF4F1EA);
+        graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
+        graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
+
+        // Role status strip
+        String roleNote = this.menu.isLeader
+            ? "Leader · Crew Cap: 8 Builders"
+            : "Builder · Solo Build Mode";
+        graphics.text(this.font, roleNote, x + 8, y + 70, 0xFF245075, false);
+
+        // Deposit Slot bevel frame (matches slot 0 at x+8, y+84)
+        drawSlotFrame(graphics, x + 7, y + 83);
+        graphics.text(this.font, "Deposit Slot", x + 30, y + 84, 0xFF1D3E5B, false);
+        graphics.text(this.font, "Move materials here", x + 30, y + 94, 0xFF6B6254, false);
+
+        // Player Inventory bevel frames (matches 3x9 at y+120 and hotbar at y+178)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 119 + row * 18);
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 177);
+        }
+    }
+
+    private void drawSlotFrame(GuiGraphicsExtractor graphics, int sx, int sy) {
+        graphics.fill(sx, sy, sx + 18, sy + 18, 0xFF5E5649);
+        graphics.fill(sx + 1, sy + 1, sx + 18, sy + 18, 0xFFFFFFFF);
+        graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFFC8C2B6);
     }
 
     @Override
@@ -1536,9 +1688,11 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.entity.Entity;
 import ${PKG}.BuilderVillagerMod;
 
 public final class ModPayloads {
@@ -1561,8 +1715,20 @@ public final class ModPayloads {
         PayloadTypeRegistry.serverboundPlay().register(CheckLocationC2S.TYPE, CheckLocationC2S.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CheckLocationC2S.TYPE, (payload, ctx) -> {
             ctx.server().execute(() -> {
-                // Server-authoritative range check -> RotationHelper footprint -> ReservationManager overlap
-                BuilderVillagerMod.LOGGER.debug("Validating {} at {}", payload.blueprintId(), payload.origin());
+                Entity entity = ctx.player().level().getEntity(payload.entityId());
+                if (entity == null) return;
+                double dist = Math.sqrt(entity.distanceToSqr(
+                    payload.origin().getX(), payload.origin().getY(), payload.origin().getZ()
+                ));
+                if (dist > BuilderVillagerMod.MAX_ORDER_RANGE) {
+                    ctx.player().sendSystemMessage(Component.translatable("message.builder_villager.too_far"));
+                } else {
+                    ctx.player().sendSystemMessage(Component.literal(
+                        "Site OK: " + payload.blueprintId() + " (" + payload.direction()
+                            + ") at " + payload.origin().getX() + ", " + payload.origin().getY()
+                            + ", " + payload.origin().getZ()
+                    ));
+                }
             });
         });
     }

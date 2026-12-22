@@ -3,16 +3,28 @@ package net.buildermod.villager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.buildermod.villager.blueprint.BlueprintRegistry;
+import net.buildermod.villager.gui.BuildOrderScreenHandler;
 import net.buildermod.villager.net.ModPayloads;
 import net.buildermod.villager.registry.ModBlocks;
 import net.buildermod.villager.registry.ModProfessions;
 import net.buildermod.villager.registry.ModScreenHandlers;
+import net.buildermod.villager.state.BuilderInventory;
 import net.buildermod.villager.state.ReservationManager;
+import net.buildermod.villager.state.VillagerAccessor;
 
 public final class BuilderVillagerMod implements ModInitializer {
     public static final String MOD_ID = "builder_villager";
@@ -45,6 +57,43 @@ public final class BuilderVillagerMod implements ModInitializer {
                 ModBlocks.grantGuideBookOnce(player);
             }
             return InteractionResult.PASS;
+        });
+
+        // Open the Builder / Foreman interaction panel when right-clicking a Builder or Leader villager
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (player.isSpectator() || hand != InteractionHand.MAIN_HAND || !(entity instanceof Villager villager)) {
+                return InteractionResult.PASS;
+            }
+            boolean isLeader = villager.getVillagerData().profession().is(ModProfessions.LEADER_KEY);
+            boolean isBuilder = villager.getVillagerData().profession().is(ModProfessions.BUILDER_KEY);
+            if (!isLeader && !isBuilder) {
+                return InteractionResult.PASS;
+            }
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                VillagerAccessor accessor = (VillagerAccessor) villager;
+                BuilderInventory targetInv = isLeader
+                    ? accessor.builderMod$getLeaderData().inventory
+                    : accessor.builderMod$getBuilderData().inventory;
+                Component title = Component.literal(isLeader ? "Foreman's Command Panel" : "Builder's Order Panel");
+                int entityId = villager.getId();
+                serverPlayer.openMenu(new ExtendedMenuProvider<ModScreenHandlers.OpenPayload>() {
+                    @Override
+                    public ModScreenHandlers.OpenPayload getScreenOpeningData(ServerPlayer sp) {
+                        return new ModScreenHandlers.OpenPayload(entityId, isLeader);
+                    }
+
+                    @Override
+                    public Component getDisplayName() {
+                        return title;
+                    }
+
+                    @Override
+                    public AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player p) {
+                        return new BuildOrderScreenHandler(syncId, playerInv, targetInv, entityId, isLeader);
+                    }
+                });
+            }
+            return InteractionResult.SUCCESS;
         });
     }
 }

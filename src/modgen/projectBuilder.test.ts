@@ -203,3 +203,25 @@ test('includes Minecraft 26.2 client item definition JSONs for both blocks and t
   }
 });
 
+test('right-clicking Builder or Leader opens BuildOrderScreen and bundles villager-UV entity textures', () => {
+  const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+
+  const mainMod = byPath.get('src/main/java/net/buildermod/villager/BuilderVillagerMod.java') ?? '';
+  assert.ok(mainMod.includes('UseEntityCallback.EVENT.register'));
+  assert.ok(mainMod.includes('openMenu(new ExtendedMenuProvider'));
+  assert.ok(mainMod.includes('ModProfessions.LEADER_KEY'));
+  assert.ok(mainMod.includes('ModProfessions.BUILDER_KEY'));
+
+  const screen = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java') ?? '';
+  assert.ok(screen.includes('Check Site'));
+  assert.ok(screen.includes('Deposit Slot'));
+  assert.ok(screen.includes('ClientPlayNetworking.send'));
+
+  const binaryAssets = getBundledBinaryAssets(DEFAULT_MOD_OPTIONS);
+  const leaderAsset = binaryAssets.find((a) => a.path.endsWith('textures/entity/leader_builder.png'));
+  const builderAsset = binaryAssets.find((a) => a.path.endsWith('textures/entity/bob_builder.png'));
+  assert.equal(leaderAsset?.sourceUrl, '/assets/aistudio/leader_builder_villager.png');
+  assert.equal(builderAsset?.sourceUrl, '/assets/aistudio/bob_builder_villager.png');
+});
+

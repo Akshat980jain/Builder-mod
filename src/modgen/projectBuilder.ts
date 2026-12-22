@@ -1,7 +1,6 @@
 import JSZip from 'jszip';
 import { BLUEPRINT_REGISTRY } from '../sim/blueprints';
 import { GUIDE_CATEGORIES } from '../sim/guideData';
-import { BUILDER_SKIN_URL, LEADER_SKIN_URL } from '../three/mcSkin';
 import { getGuideItemIconDataUrl } from './bookTextures';
 import { buildJavaFiles } from './javaFiles';
 import { ModBundleOptions, ModFileEntry } from './types';
@@ -742,16 +741,17 @@ export function getBundledBinaryAssets(opts: ModBundleOptions): BinaryAssetEntry
     },
     {
       path: `src/main/resources/assets/${opts.modId}/textures/entity/leader_builder.png`,
-      label: 'Leader_Builder.png (Foreman)',
-      sizeNote: '64×64 RGBA · Player UV',
-      sourceUrl: LEADER_SKIN_URL,
+      label: 'Leader_Builder.png (Foreman · Villager UV)',
+      sizeNote: '64×64 RGBA · Villager UV',
+      sourceUrl: '/assets/aistudio/leader_builder_villager.png',
       kind: 'texture',
     },
     {
       path: `src/main/resources/assets/${opts.modId}/textures/entity/bob_builder.png`,
-      label: 'bob-the-builder-24504453.png (Worker)',
-      sizeNote: '64×64 RGBA · Player UV',
-      sourceUrl: BUILDER_SKIN_URL,
+      label: 'bob-the-builder-24504453.png (Worker · Villager UV)',
+      sizeNote: '64×64 RGBA · Villager UV',
+      sourceUrl: '/assets/aistudio/bob_builder_villager.png',
+      kind: 'texture',
     },
   ];
   if (opts.workbenchSkinUrl) {

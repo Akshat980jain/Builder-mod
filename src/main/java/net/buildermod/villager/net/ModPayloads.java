@@ -4,9 +4,11 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.entity.Entity;
 import net.buildermod.villager.BuilderVillagerMod;
 
 public final class ModPayloads {
@@ -29,8 +31,20 @@ public final class ModPayloads {
         PayloadTypeRegistry.serverboundPlay().register(CheckLocationC2S.TYPE, CheckLocationC2S.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CheckLocationC2S.TYPE, (payload, ctx) -> {
             ctx.server().execute(() -> {
-                // Server-authoritative range check -> RotationHelper footprint -> ReservationManager overlap
-                BuilderVillagerMod.LOGGER.debug("Validating {} at {}", payload.blueprintId(), payload.origin());
+                Entity entity = ctx.player().level().getEntity(payload.entityId());
+                if (entity == null) return;
+                double dist = Math.sqrt(entity.distanceToSqr(
+                    payload.origin().getX(), payload.origin().getY(), payload.origin().getZ()
+                ));
+                if (dist > BuilderVillagerMod.MAX_ORDER_RANGE) {
+                    ctx.player().sendSystemMessage(Component.translatable("message.builder_villager.too_far"));
+                } else {
+                    ctx.player().sendSystemMessage(Component.literal(
+                        "Site OK: " + payload.blueprintId() + " (" + payload.direction()
+                            + ") at " + payload.origin().getX() + ", " + payload.origin().getY()
+                            + ", " + payload.origin().getZ()
+                    ));
+                }
             });
         });
     }
