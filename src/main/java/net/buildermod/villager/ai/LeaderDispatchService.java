@@ -1,7 +1,12 @@
 package net.buildermod.villager.ai;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
@@ -9,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.buildermod.villager.BuilderVillagerMod;
 import net.buildermod.villager.blueprint.BlueprintEntry;
+import net.buildermod.villager.blueprint.FarmPostPlacementValidator;
 import net.buildermod.villager.state.VillagerAccessor;
 import net.buildermod.villager.state.*;
 
@@ -53,6 +59,8 @@ public final class LeaderDispatchService {
         ServerLevel level,
         Villager leader,
         BlueprintEntry blueprint,
+        BlockPos origin,
+        Direction facing,
         BoundingBox fullBox,
         UUID orderId,
         UUID playerUuid,
@@ -100,16 +108,65 @@ public final class LeaderDispatchService {
         for (int i = 0; i < zones.size(); i++) {
             Villager worker = chosen.get(i);
             BoundingBox zone = zones.get(i);
+            BlockPos target = zone.getCenter();
             BuilderData bd = ((VillagerAccessor) worker).builderMod$getBuilderData();
             bd.activeOrderId = orderId;
+            bd.activeBlueprintId = blueprint.id().toString();
+            bd.orderOrigin = origin;
+            bd.orderFacing = facing;
+            bd.fullBox = fullBox;
             bd.assignedZone = zone;
-            bd.targetCenter = zone.getCenter();
+            bd.targetCenter = target;
             bd.assignedPlayerUuid = playerUuid;
+            bd.orderCreative = creative;
             bd.buildState = BuildStateMachine.TRAVELING;
             bd.retryCount = 0;
-            worker.getNavigation().moveTo(zone.getCenter().getX(), zone.getCenter().getY(), zone.getCenter().getZ(), 0.72);
+            bd.placedIndex = 0;
+            bd.travelTicks = 0;
+            // Drive Villager Brain directly so vanilla schedules don't override navigation
+            worker.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 0.72f, 2));
+            worker.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 0.72);
         }
         return zones.size();
+    }
+
+    /** Finalizes a group order once all linked Builders have finished their assigned zones. */
+    public static void checkOrderComplete(
+        ServerLevel level,
+        Villager leader,
+        UUID orderId,
+        BlueprintEntry bp,
+        BoundingBox fullBox,
+        BlockPos origin,
+        UUID playerUuid
+    ) {
+        LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
+        if (!orderId.equals(ld.activeOrderId)) return;
+
+        for (UUID bId : ld.roster) {
+            if (level.getEntity(bId) instanceof Villager other && other.isAlive()) {
+                BuilderData obd = ((VillagerAccessor) other).builderMod$getBuilderData();
+                if (orderId.equals(obd.activeOrderId) && obd.buildState != BuildStateMachine.IDLE && obd.buildState != BuildStateMachine.COMPLETE) {
+                    return;
+                }
+            }
+        }
+
+        if (bp.isFarm() && fullBox != null) {
+            FarmPostPlacementValidator.validateAndRepair(level, fullBox);
+        }
+        ReservationManager.releaseByOrder(level, orderId);
+        ReservationManager.releaseByOwner(level, leader.getUUID());
+        ld.reservedPool.clear();
+        ld.activeOrderId = null;
+        ld.assignedPlayerUuid = null;
+        ld.orderPaused = false;
+
+        if (playerUuid != null && level.getPlayerByUUID(playerUuid) instanceof ServerPlayer player) {
+            player.sendSystemMessage(Component.literal(
+                "Completed " + bp.displayName() + " at " + origin.getX() + " " + origin.getY() + " " + origin.getZ() + "!"
+            ));
+        }
     }
 
     /** Leader death freezes group build, drops reserved & stored materials, and unlinks every Builder simultaneously. */
@@ -124,11 +181,7 @@ public final class LeaderDispatchService {
                 BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
                 bd.linkedLeaderUuid = null;
                 if (ld.activeOrderId != null && ld.activeOrderId.equals(bd.activeOrderId)) {
-                    bd.activeOrderId = null;
-                    bd.assignedZone = null;
-                    bd.targetCenter = null;
-                    bd.assignedPlayerUuid = null;
-                    bd.buildState = BuildStateMachine.IDLE;
+                    bd.clearOrder();
                 }
             }
         }
@@ -147,10 +200,7 @@ public final class LeaderDispatchService {
             ld.roster.remove(builder.getUUID());
         }
         bd.linkedLeaderUuid = null;
-        bd.activeOrderId = null;
-        bd.assignedZone = null;
-        bd.targetCenter = null;
-        bd.assignedPlayerUuid = null;
+        bd.clearOrder();
         bd.buildState = BuildStateMachine.ABANDONED;
     }
 

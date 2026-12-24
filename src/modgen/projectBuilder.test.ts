@@ -158,7 +158,7 @@ test('bundles GitHub Actions cloud build workflow, Gradle 9.5.0 wrapper, .gitign
 test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric API 0.161.2+26.2 APIs (zero Yarn imports)', () => {
   const files = getAllModFiles(DEFAULT_MOD_OPTIONS);
   const javaFiles = files.filter((f) => f.language === 'java');
-  assert.equal(javaFiles.length, 27, `expected 27 Java files, got ${javaFiles.length}`);
+  assert.equal(javaFiles.length, 28, `expected 28 Java files, got ${javaFiles.length}`);
 
   const yarnPattern =
     /\b(net\.minecraft\.(block|entity\.(passive|player|damage|ai\.goal)|inventory|item\.(Item|Items|BlockItem|ItemGroup)|nbt|registry|screen|sound|text|util\.(Identifier|ActionResult|Hand|BlockRotation|math)|village|world\.(World|poi))|DrawContext|HandledScreen|ItemGroupEvents|PointOfInterestHelper|ExtendedScreenHandlerType|NbtCompound|NbtList|BlockSoundGroup|PacketCodec|RegistryByteBuf|playC2S|shouldPause)\b/;
@@ -178,7 +178,7 @@ test('all generated Java files use unobfuscated Minecraft 26.2 Mojang and Fabric
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('public void setPlacedBy('));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java')?.includes('serverboundPlay()'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuilderGuideScreen.java')?.includes('GuiGraphicsExtractor'));
-  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 176, 256)'));
+  assert.ok(byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java')?.includes('super(handler, inventory, title, 176, 274)'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('BlockStateProperties.MOISTURE'));
   assert.ok(!byPath.get('src/main/java/net/buildermod/villager/blueprint/FarmPostPlacementValidator.java')?.includes('FarmBlock'));
   assert.ok(byPath.get('src/main/java/net/buildermod/villager/registry/ModBlocks.java')?.includes('!player.addTag("builder_guide_granted")'));
@@ -222,6 +222,9 @@ test('command panel is Leader-only with 27-slot persistent storage, overflow saf
   assert.ok(handler.includes('isStorageFull()'));
 
   const screen = byPath.get('src/main/java/net/buildermod/villager/gui/BuildOrderScreen.java') ?? '';
+  assert.ok(screen.includes('EditBox'));
+  assert.ok(screen.includes('parseTargetOrigin()'));
+  assert.ok(screen.includes('"Here"'));
   assert.ok(screen.includes('Check Site'));
   assert.ok(screen.includes('Recruit'));
   assert.ok(screen.includes('Start Build'));
@@ -232,6 +235,17 @@ test('command panel is Leader-only with 27-slot persistent storage, overflow saf
   assert.ok(screen.includes('isCreative()'));
   assert.ok(screen.includes('FULL (27/27)'));
   assert.ok(screen.includes('ClientPlayNetworking.send'));
+
+  const goal = byPath.get('src/main/java/net/buildermod/villager/ai/BuilderBuildGoal.java') ?? '';
+  assert.ok(goal.includes('BlueprintStructureData.buildZonePlacements'));
+  assert.ok(goal.includes('level.setBlock('));
+  assert.ok(goal.includes('MemoryModuleType.WALK_TARGET'));
+  assert.ok(goal.includes('checkOrderComplete'));
+
+  const structData = byPath.get('src/main/java/net/buildermod/villager/blueprint/BlueprintStructureData.java') ?? '';
+  for (const bpName of ['smallHouse', 'oakCottage', 'wheatFarmstead', 'watchtower', 'villageHall', 'storageBarn']) {
+    assert.ok(structData.includes(`${bpName}()`), `missing generator ${bpName}`);
+  }
 
   const payloads = byPath.get('src/main/java/net/buildermod/villager/net/ModPayloads.java') ?? '';
   for (const name of [

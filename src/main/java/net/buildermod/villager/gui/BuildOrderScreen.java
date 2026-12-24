@@ -3,7 +3,9 @@ package net.buildermod.villager.gui;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.buildermod.villager.net.ModPayloads;
@@ -29,10 +31,42 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
 
     private int blueprintIndex = 0;
     private int directionIndex = 0;
+    private EditBox xInput;
+    private EditBox yInput;
+    private EditBox zInput;
 
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        // 176x256 fits all 4 command rows, 27-slot storage, and player inventory cleanly (inventoryLabelY = 256 - 94 = 162)
-        super(handler, inventory, title, 176, 256);
+        // 176x274 fits plan, X/Y/Z coordinate inputs, 3 command rows, 27-slot storage, and player inventory cleanly (inventoryLabelY = 274 - 94 = 180)
+        super(handler, inventory, title, 176, 274);
+    }
+
+    private static EditBox createCoordBox(net.minecraft.client.gui.Font font, int bx, int by, int bw, String label, int initialValue) {
+        EditBox box = new EditBox(font, bx, by, bw, 14, Component.literal(label));
+        box.setMaxLength(7);
+        box.setFilter(s -> s.isEmpty() || s.matches("-?\\d{0,7}"));
+        box.setValue(String.valueOf(initialValue));
+        return box;
+    }
+
+    private int parseCoord(EditBox box, int fallback) {
+        if (box == null) return fallback;
+        String raw = box.getValue().trim();
+        if (raw.isEmpty() || raw.equals("-")) return fallback;
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private BlockPos parseTargetOrigin() {
+        BlockPos fallback = (this.minecraft != null && this.minecraft.player != null)
+            ? this.minecraft.player.blockPosition()
+            : BlockPos.ZERO;
+        int tx = parseCoord(xInput, fallback.getX());
+        int ty = Math.max(-64, Math.min(319, parseCoord(yInput, fallback.getY())));
+        int tz = parseCoord(zInput, fallback.getZ());
+        return new BlockPos(tx, ty, tz);
     }
 
     @Override
@@ -40,6 +74,10 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         super.init();
         int x = this.leftPos;
         int y = this.topPos;
+
+        BlockPos playerPos = (this.minecraft != null && this.minecraft.player != null)
+            ? this.minecraft.player.blockPosition()
+            : BlockPos.ZERO;
 
         // Row 1: Blueprint selector (exact tiers matching BlueprintRegistry)
         this.addRenderableWidget(
@@ -49,25 +87,45 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
             }).bounds(x + 8, y + 18, 160, 16).build()
         );
 
-        // Row 2: Facing direction, Check Site (range + footprint + overlap), Guide Book
+        // Row 2: Target X / Y / Z coordinate inputs + "Here" quick-fill button
+        int prevX = parseCoord(xInput, playerPos.getX());
+        int prevY = parseCoord(yInput, playerPos.getY());
+        int prevZ = parseCoord(zInput, playerPos.getZ());
+        xInput = createCoordBox(this.font, x + 15, y + 37, 34, "X", prevX);
+        yInput = createCoordBox(this.font, x + 59, y + 37, 26, "Y", prevY);
+        zInput = createCoordBox(this.font, x + 95, y + 37, 34, "Z", prevZ);
+        this.addRenderableWidget(xInput);
+        this.addRenderableWidget(yInput);
+        this.addRenderableWidget(zInput);
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Here"), btn -> {
+                if (this.minecraft != null && this.minecraft.player != null) {
+                    BlockPos pos = this.minecraft.player.blockPosition();
+                    xInput.setValue(String.valueOf(pos.getX()));
+                    yInput.setValue(String.valueOf(pos.getY()));
+                    zInput.setValue(String.valueOf(pos.getZ()));
+                }
+            }).bounds(x + 132, y + 37, 36, 14).build()
+        );
+
+        // Row 3: Facing direction, Check Site (range + footprint + overlap), Guide Book
         this.addRenderableWidget(
             Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
                 directionIndex = (directionIndex + 1) % DIRECTIONS.length;
                 btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
-            }).bounds(x + 8, y + 36, 44, 16).build()
+            }).bounds(x + 8, y + 54, 44, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Check Site"), btn -> {
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
-                        this.menu.entityId,
-                        BLUEPRINT_IDS[blueprintIndex],
-                        this.minecraft.player.blockPosition(),
-                        DIRECTIONS[directionIndex]
-                    ));
-                }
-            }).bounds(x + 55, y + 36, 66, 16).build()
+            Button.builder(Component.literal("Check Site"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
+                    this.menu.entityId,
+                    BLUEPRINT_IDS[blueprintIndex],
+                    parseTargetOrigin(),
+                    DIRECTIONS[directionIndex]
+                ))
+            ).bounds(x + 55, y + 54, 66, 16).build()
         );
 
         this.addRenderableWidget(
@@ -75,49 +133,47 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                 if (this.minecraft != null) {
                     this.minecraft.gui.setScreen(new BuilderGuideScreen());
                 }
-            }).bounds(x + 124, y + 36, 44, 16).build()
+            }).bounds(x + 124, y + 54, 44, 16).build()
         );
 
-        // Row 3: Recruit closest Builder, Start Build (Creative-free aware), Cancel & Refund
+        // Row 4: Recruit closest Builder, Start Build (uses typed X/Y/Z & Dir), Cancel & Refund
         this.addRenderableWidget(
             Button.builder(Component.literal("Recruit"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.RecruitNearestC2S(this.menu.entityId))
-            ).bounds(x + 8, y + 54, 46, 16).build()
+            ).bounds(x + 8, y + 72, 46, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Start Build"), btn -> {
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
-                        this.menu.entityId,
-                        BLUEPRINT_IDS[blueprintIndex],
-                        this.minecraft.player.blockPosition(),
-                        DIRECTIONS[directionIndex]
-                    ));
-                }
-            }).bounds(x + 57, y + 54, 62, 16).build()
+            Button.builder(Component.literal("Start Build"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
+                    this.menu.entityId,
+                    BLUEPRINT_IDS[blueprintIndex],
+                    parseTargetOrigin(),
+                    DIRECTIONS[directionIndex]
+                ))
+            ).bounds(x + 57, y + 72, 62, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Cancel"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.CancelOrderC2S(this.menu.entityId))
-            ).bounds(x + 122, y + 54, 46, 16).build()
+            ).bounds(x + 122, y + 72, 46, 16).build()
         );
 
-        // Row 4: Materials Checklist (or Creative free status) & Dismiss All crew
+        // Row 5: Materials Checklist (or Creative free status) & Dismiss All crew
         this.addRenderableWidget(
             Button.builder(Component.literal("Materials"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.ShowMaterialsC2S(
                     this.menu.entityId,
                     BLUEPRINT_IDS[blueprintIndex]
                 ))
-            ).bounds(x + 8, y + 72, 80, 16).build()
+            ).bounds(x + 8, y + 90, 80, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Dismiss All"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.DismissCrewC2S(this.menu.entityId))
-            ).bounds(x + 91, y + 72, 77, 16).build()
+            ).bounds(x + 91, y + 90, 77, 16).build()
         );
     }
 
@@ -133,6 +189,11 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
         graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
 
+        // Coordinate labels beside X/Y/Z input boxes
+        graphics.text(this.font, "X", x + 8, y + 40, 0xFF245075, false);
+        graphics.text(this.font, "Y", x + 52, y + 40, 0xFF245075, false);
+        graphics.text(this.font, "Z", x + 88, y + 40, 0xFF245075, false);
+
         // Live storage & mode status header right above the 27-slot Foreman inventory
         int used = this.menu.getOccupiedSlotCount();
         boolean full = this.menu.isStorageFull();
@@ -141,23 +202,23 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         String storageLabel = full
             ? "FULL (27/27)" + modeTag
             : "Storage: " + used + "/27" + modeTag;
-        graphics.text(this.font, storageLabel, x + 8, y + 90, full ? 0xFFB23A2A : 0xFF245075, false);
+        graphics.text(this.font, storageLabel, x + 8, y + 108, full ? 0xFFB23A2A : 0xFF245075, false);
 
-        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+100)
+        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+118)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 99 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 117 + row * 18);
             }
         }
 
-        // Player Inventory bevel frames (matches 3x9 at y+172 and hotbar at y+230)
+        // Player Inventory bevel frames (matches 3x9 at y+190 and hotbar at y+248)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 171 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 189 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotFrame(graphics, x + 7 + col * 18, y + 229);
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 247);
         }
     }
 

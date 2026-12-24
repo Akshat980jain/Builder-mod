@@ -517,6 +517,323 @@ public final class BlueprintRegistry {
 `,
     },
     {
+      path: `${BASE}/blueprint/BlueprintStructureData.java`,
+      language: 'java',
+      category: 'Blueprints & Rotation',
+      description: 'Real bottom-up voxel placement generator for all 6 blueprints matching the web studio preview, with rotation and zone filtering.',
+      content: `package ${PKG}.blueprint;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public final class BlueprintStructureData {
+    public record PlacedBlock(BlockPos worldPos, BlockState state, Item requiredItem, int localY) {}
+
+    private BlueprintStructureData() {}
+
+    public static List<PlacedBlock> buildZonePlacements(
+        BlueprintEntry bp,
+        BlockPos origin,
+        Direction facing,
+        BoundingBox zone
+    ) {
+        List<RawBlock> raw = switch (bp.id().getPath()) {
+            case "small_house" -> smallHouse();
+            case "oak_cottage" -> oakCottage();
+            case "wheat_farmstead" -> wheatFarmstead();
+            case "watchtower" -> watchtower();
+            case "village_hall" -> villageHall();
+            case "storage_barn" -> storageBarn();
+            default -> smallHouse();
+        };
+
+        List<PlacedBlock> result = new ArrayList<>();
+        for (RawBlock rb : raw) {
+            BlockPos worldPos = RotationHelper.transformLocalOffset(
+                origin, rb.x, rb.y, rb.z, bp.width(), bp.length(), facing
+            );
+            if (zone != null && !zone.isInside(worldPos)) continue;
+            BlockState state = rb.state;
+            if (state.getBlock() instanceof DoorBlock) {
+                state = state.setValue(DoorBlock.FACING, facing).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+            }
+            result.add(new PlacedBlock(worldPos, state, rb.item, rb.y));
+        }
+
+        // Bottom-up order ensures floors precede walls, farmland precedes wheat, and doors have solid ground.
+        result.sort(Comparator.comparingInt(PlacedBlock::localY)
+            .thenComparingInt(p -> p.worldPos().getZ())
+            .thenComparingInt(p -> p.worldPos().getX()));
+        return result;
+    }
+
+    private record RawBlock(int x, int y, int z, BlockState state, Item item) {}
+
+    private static RawBlock b(int x, int y, int z, BlockState state, Item item) {
+        return new RawBlock(x, y, z, state, item);
+    }
+
+    private static List<RawBlock> smallHouse() {
+        int W = 5, L = 5;
+        List<RawBlock> list = new ArrayList<>();
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(b(x, 0, z, Blocks.COBBLESTONE.defaultBlockState(), Items.COBBLESTONE));
+            }
+        }
+        for (int y = 1; y <= 2; y++) {
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < L; z++) {
+                    boolean edge = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                    if (!edge) continue;
+                    boolean corner = (x == 0 || x == W - 1) && (z == 0 || z == L - 1);
+                    if (x == 2 && z == 0) {
+                        if (y == 1) list.add(b(x, y, z, Blocks.OAK_DOOR.defaultBlockState(), Items.OAK_DOOR));
+                        continue;
+                    }
+                    if (y == 2 && ((x == 2 && z == L - 1) || ((x == 0 || x == W - 1) && z == 2))) {
+                        list.add(b(x, y, z, Blocks.GLASS_PANE.defaultBlockState(), Items.GLASS_PANE));
+                        continue;
+                    }
+                    list.add(corner
+                        ? b(x, y, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG)
+                        : b(x, y, z, Blocks.OAK_PLANKS.defaultBlockState(), Items.OAK_PLANKS));
+                }
+            }
+        }
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(b(x, 3, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+        }
+        for (int x = 1; x < W - 1; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(b(x, 4, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+        }
+        list.add(b(2, 2, 2, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        return list;
+    }
+
+    private static List<RawBlock> oakCottage() {
+        int W = 9, L = 6;
+        List<RawBlock> list = new ArrayList<>();
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                boolean corner = (x == 0 || x == W - 1) && (z == 0 || z == L - 1);
+                list.add(corner
+                    ? b(x, 0, z, Blocks.STONE_BRICKS.defaultBlockState(), Items.STONE_BRICKS)
+                    : b(x, 0, z, Blocks.COBBLESTONE.defaultBlockState(), Items.COBBLESTONE));
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < L; z++) {
+                    boolean edge = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                    if (!edge) continue;
+                    boolean corner = (x == 0 || x == W - 1) && (z == 0 || z == L - 1);
+                    boolean midPost = x == 4 && (z == 0 || z == L - 1);
+                    if (x == 4 && z == 0 && y <= 2) {
+                        if (y == 1) list.add(b(x, y, z, Blocks.OAK_DOOR.defaultBlockState(), Items.OAK_DOOR));
+                        continue;
+                    }
+                    if (y == 2 && (x == 2 || x == 6) && (z == 0 || z == L - 1)) {
+                        list.add(b(x, y, z, Blocks.GLASS_PANE.defaultBlockState(), Items.GLASS_PANE));
+                        continue;
+                    }
+                    if (y == 2 && (x == 0 || x == W - 1) && (z == 2 || z == 3)) {
+                        list.add(b(x, y, z, Blocks.GLASS_PANE.defaultBlockState(), Items.GLASS_PANE));
+                        continue;
+                    }
+                    list.add(corner || midPost
+                        ? b(x, y, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG)
+                        : b(x, y, z, Blocks.OAK_PLANKS.defaultBlockState(), Items.OAK_PLANKS));
+                }
+            }
+        }
+        for (int x = 0; x < W; x++) {
+            for (int z = 1; z < L - 1; z++) {
+                list.add(b(x, 4, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+            list.add(b(x, 4, 0, Blocks.SPRUCE_PLANKS.defaultBlockState(), Items.SPRUCE_PLANKS));
+            list.add(b(x, 4, L - 1, Blocks.SPRUCE_PLANKS.defaultBlockState(), Items.SPRUCE_PLANKS));
+        }
+        list.add(b(1, 2, 1, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        list.add(b(7, 2, 1, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        return list;
+    }
+
+    private static List<RawBlock> wheatFarmstead() {
+        int W = 9, L = 7;
+        List<RawBlock> list = new ArrayList<>();
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                boolean border = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                if (border) {
+                    if (x == 4 && z == 0) {
+                        list.add(b(x, 0, z, Blocks.COBBLESTONE.defaultBlockState(), Items.COBBLESTONE));
+                    } else {
+                        list.add(b(x, 0, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG));
+                        list.add(b(x, 1, z, Blocks.OAK_FENCE.defaultBlockState(), Items.OAK_FENCE));
+                    }
+                    continue;
+                }
+                if (z == 3 && x >= 2 && x <= 6) {
+                    list.add(b(x, 0, z, Blocks.WATER.defaultBlockState(), Items.WATER_BUCKET));
+                    continue;
+                }
+                list.add(b(x, 0, z, Blocks.FARMLAND.defaultBlockState(), Items.FARMLAND));
+                list.add(b(x, 1, z, Blocks.WHEAT.defaultBlockState(), Items.WHEAT_SEEDS));
+            }
+        }
+        list.add(b(0, 1, 0, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        list.add(b(W - 1, 1, L - 1, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        return list;
+    }
+
+    private static List<RawBlock> watchtower() {
+        int W = 4, L = 4, H = 8;
+        List<RawBlock> list = new ArrayList<>();
+        for (int y = 0; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < L; z++) {
+                    boolean edge = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                    boolean corner = (x == 0 || x == W - 1) && (z == 0 || z == L - 1);
+                    if (y == 0) {
+                        list.add(b(x, y, z, Blocks.STONE_BRICKS.defaultBlockState(), Items.STONE_BRICKS));
+                    } else if (y <= 5) {
+                        if (!edge) continue;
+                        if (y == 1 && x == 1 && z == 0) {
+                            list.add(b(x, y, z, Blocks.OAK_DOOR.defaultBlockState(), Items.OAK_DOOR));
+                            continue;
+                        }
+                        if ((y == 3 || y == 4) && (x == 1 || x == 2) && (z == 0 || z == L - 1)) {
+                            list.add(b(x, y, z, Blocks.IRON_BARS.defaultBlockState(), Items.IRON_BARS));
+                            continue;
+                        }
+                        list.add(corner
+                            ? b(x, y, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG)
+                            : b(x, y, z, Blocks.STONE_BRICKS.defaultBlockState(), Items.STONE_BRICKS));
+                    } else if (y == 6) {
+                        list.add(b(x, y, z, Blocks.SPRUCE_PLANKS.defaultBlockState(), Items.SPRUCE_PLANKS));
+                    } else {
+                        if (corner) {
+                            list.add(b(x, y, z, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+                        } else if (edge) {
+                            list.add(b(x, y, z, Blocks.OAK_FENCE.defaultBlockState(), Items.OAK_FENCE));
+                        }
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    private static List<RawBlock> villageHall() {
+        int W = 12, L = 7;
+        List<RawBlock> list = new ArrayList<>();
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add((x + z) % 2 == 0
+                    ? b(x, 0, z, Blocks.STONE_BRICKS.defaultBlockState(), Items.STONE_BRICKS)
+                    : b(x, 0, z, Blocks.COBBLESTONE.defaultBlockState(), Items.COBBLESTONE));
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < L; z++) {
+                    boolean edge = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                    if (!edge) continue;
+                    boolean pillar = x == 0 || x == W - 1 || x == 4 || x == 7;
+                    if ((x == 5 || x == 6) && z == 0 && y <= 2) {
+                        if (y == 1) list.add(b(x, y, z, Blocks.OAK_DOOR.defaultBlockState(), Items.OAK_DOOR));
+                        continue;
+                    }
+                    if (y == 2 && !pillar && (z == 0 || z == L - 1)) {
+                        list.add(b(x, y, z, Blocks.GLASS_PANE.defaultBlockState(), Items.GLASS_PANE));
+                        continue;
+                    }
+                    list.add(pillar && (z == 0 || z == L - 1)
+                        ? b(x, y, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG)
+                        : b(x, y, z, Blocks.OAK_PLANKS.defaultBlockState(), Items.OAK_PLANKS));
+                }
+            }
+        }
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(z == 0 || z == L - 1
+                    ? b(x, 4, z, Blocks.SPRUCE_PLANKS.defaultBlockState(), Items.SPRUCE_PLANKS)
+                    : b(x, 4, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+            for (int z = 2; z <= 4; z++) {
+                list.add(b(x, 5, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+        }
+        list.add(b(2, 2, 3, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        list.add(b(9, 2, 3, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        return list;
+    }
+
+    private static List<RawBlock> storageBarn() {
+        int W = 12, L = 6;
+        List<RawBlock> list = new ArrayList<>();
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(b(x, 0, z, Blocks.COBBLESTONE.defaultBlockState(), Items.COBBLESTONE));
+            }
+        }
+        for (int x = 2; x <= 4; x++) {
+            for (int z = 2; z <= 3; z++) {
+                list.add(b(x, 1, z, Blocks.HAY_BLOCK.defaultBlockState(), Items.HAY_BLOCK));
+            }
+        }
+        list.add(b(3, 2, 2, Blocks.HAY_BLOCK.defaultBlockState(), Items.HAY_BLOCK));
+        for (int x = 8; x <= 9; x++) {
+            for (int z = 2; z <= 3; z++) {
+                list.add(b(x, 1, z, Blocks.HAY_BLOCK.defaultBlockState(), Items.HAY_BLOCK));
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < L; z++) {
+                    boolean edge = x == 0 || x == W - 1 || z == 0 || z == L - 1;
+                    if (!edge) continue;
+                    boolean corner = (x == 0 || x == W - 1) && (z == 0 || z == L - 1);
+                    if ((x == 5 || x == 6) && z == 0 && y <= 2) continue;
+                    if (y == 2 && (x == 2 || x == 9) && z == L - 1) {
+                        list.add(b(x, y, z, Blocks.OAK_FENCE.defaultBlockState(), Items.OAK_FENCE));
+                        continue;
+                    }
+                    list.add(corner
+                        ? b(x, y, z, Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG)
+                        : b(x, y, z, Blocks.SPRUCE_PLANKS.defaultBlockState(), Items.SPRUCE_PLANKS));
+                }
+            }
+        }
+        for (int x = 0; x < W; x++) {
+            for (int z = 0; z < L; z++) {
+                list.add(b(x, 4, z, Blocks.DARK_OAK_STAIRS.defaultBlockState(), Items.DARK_OAK_STAIRS));
+            }
+        }
+        list.add(b(5, 3, 0, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        list.add(b(6, 3, 0, Blocks.TORCH.defaultBlockState(), Items.TORCH));
+        return list;
+    }
+}
+`,
+    },
+    {
       path: `${BASE}/blueprint/RotationHelper.java`,
       language: 'java',
       category: 'Blueprints & Rotation',
@@ -864,6 +1181,7 @@ public class BuilderInventory extends SimpleContainer {
       content: `package ${PKG}.state;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.ValueInput;
@@ -877,14 +1195,58 @@ public final class BuilderData {
     @Nullable public UUID linkedLeaderUuid = null;
     @Nullable public UUID assignedPlayerUuid = null;
     @Nullable public UUID activeOrderId = null;
+    @Nullable public String activeBlueprintId = null;
+    @Nullable public BlockPos orderOrigin = null;
+    public Direction orderFacing = Direction.NORTH;
+    @Nullable public BoundingBox fullBox = null;
     @Nullable public BoundingBox assignedZone = null;
     @Nullable public BlockPos targetCenter = null;
+    public boolean orderCreative = false;
     public BuildStateMachine buildState = BuildStateMachine.IDLE;
     public int retryCount = 0;
     public int placedIndex = 0;
+    public int travelTicks = 0;
 
     public boolean isIdle() {
         return buildState == BuildStateMachine.IDLE && activeOrderId == null;
+    }
+
+    public void clearOrder() {
+        activeOrderId = null;
+        activeBlueprintId = null;
+        orderOrigin = null;
+        orderFacing = Direction.NORTH;
+        fullBox = null;
+        assignedZone = null;
+        targetCenter = null;
+        assignedPlayerUuid = null;
+        orderCreative = false;
+        buildState = BuildStateMachine.IDLE;
+        retryCount = 0;
+        placedIndex = 0;
+        travelTicks = 0;
+    }
+
+    private static void writeBox(ValueOutput tag, String key, BoundingBox box) {
+        ValueOutput b = tag.child(key);
+        b.putInt("MinX", box.minX());
+        b.putInt("MinY", box.minY());
+        b.putInt("MinZ", box.minZ());
+        b.putInt("MaxX", box.maxX());
+        b.putInt("MaxY", box.maxY());
+        b.putInt("MaxZ", box.maxZ());
+    }
+
+    @Nullable
+    private static BoundingBox readBox(ValueInput tag, String key) {
+        return tag.child(key).map(b -> new BoundingBox(
+            b.getIntOr("MinX", 0),
+            b.getIntOr("MinY", 0),
+            b.getIntOr("MinZ", 0),
+            b.getIntOr("MaxX", 0),
+            b.getIntOr("MaxY", 0),
+            b.getIntOr("MaxZ", 0)
+        )).orElse(null);
     }
 
     public void writeData(ValueOutput output) {
@@ -892,9 +1254,21 @@ public final class BuilderData {
         if (linkedLeaderUuid != null) tag.store("LinkedLeader", UUIDUtil.CODEC, linkedLeaderUuid);
         if (assignedPlayerUuid != null) tag.store("AssignedPlayer", UUIDUtil.CODEC, assignedPlayerUuid);
         if (activeOrderId != null) tag.store("ActiveOrder", UUIDUtil.CODEC, activeOrderId);
+        if (activeBlueprintId != null) tag.putString("BlueprintId", activeBlueprintId);
+        if (orderOrigin != null) {
+            ValueOutput o = tag.child("Origin");
+            o.putInt("X", orderOrigin.getX());
+            o.putInt("Y", orderOrigin.getY());
+            o.putInt("Z", orderOrigin.getZ());
+        }
+        tag.putString("Facing", orderFacing.getName());
+        if (fullBox != null) writeBox(tag, "FullBox", fullBox);
+        if (assignedZone != null) writeBox(tag, "Zone", assignedZone);
+        tag.putBoolean("OrderCreative", orderCreative);
         tag.putString("BuildState", buildState.name());
         tag.putInt("RetryCount", retryCount);
         tag.putInt("PlacedIndex", placedIndex);
+        tag.putInt("TravelTicks", travelTicks);
     }
 
     public void readData(ValueInput input) {
@@ -902,9 +1276,22 @@ public final class BuilderData {
             linkedLeaderUuid = tag.read("LinkedLeader", UUIDUtil.CODEC).orElse(null);
             assignedPlayerUuid = tag.read("AssignedPlayer", UUIDUtil.CODEC).orElse(null);
             activeOrderId = tag.read("ActiveOrder", UUIDUtil.CODEC).orElse(null);
+            activeBlueprintId = tag.getStringOr("BlueprintId", "");
+            if (activeBlueprintId.isEmpty()) activeBlueprintId = null;
+            orderOrigin = tag.child("Origin").map(o -> new BlockPos(
+                o.getIntOr("X", 0), o.getIntOr("Y", 0), o.getIntOr("Z", 0)
+            )).orElse(null);
+            String faceStr = tag.getStringOr("Facing", "north");
+            Direction parsed = Direction.byName(faceStr);
+            orderFacing = (parsed != null && parsed.getAxis().isHorizontal()) ? parsed : Direction.NORTH;
+            fullBox = readBox(tag, "FullBox");
+            assignedZone = readBox(tag, "Zone");
+            targetCenter = assignedZone != null ? assignedZone.getCenter() : null;
+            orderCreative = tag.getBooleanOr("OrderCreative", false);
             buildState = BuildStateMachine.valueOf(tag.getStringOr("BuildState", "IDLE"));
             retryCount = tag.getIntOr("RetryCount", 0);
             placedIndex = tag.getIntOr("PlacedIndex", 0);
+            travelTicks = tag.getIntOr("TravelTicks", 0);
         });
     }
 }
@@ -979,7 +1366,12 @@ public final class LeaderData {
       content: `package ${PKG}.ai;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
@@ -987,6 +1379,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ${PKG}.BuilderVillagerMod;
 import ${PKG}.blueprint.BlueprintEntry;
+import ${PKG}.blueprint.FarmPostPlacementValidator;
 import ${PKG}.state.VillagerAccessor;
 import ${PKG}.state.*;
 
@@ -1031,6 +1424,8 @@ public final class LeaderDispatchService {
         ServerLevel level,
         Villager leader,
         BlueprintEntry blueprint,
+        BlockPos origin,
+        Direction facing,
         BoundingBox fullBox,
         UUID orderId,
         UUID playerUuid,
@@ -1078,16 +1473,65 @@ public final class LeaderDispatchService {
         for (int i = 0; i < zones.size(); i++) {
             Villager worker = chosen.get(i);
             BoundingBox zone = zones.get(i);
+            BlockPos target = zone.getCenter();
             BuilderData bd = ((VillagerAccessor) worker).builderMod$getBuilderData();
             bd.activeOrderId = orderId;
+            bd.activeBlueprintId = blueprint.id().toString();
+            bd.orderOrigin = origin;
+            bd.orderFacing = facing;
+            bd.fullBox = fullBox;
             bd.assignedZone = zone;
-            bd.targetCenter = zone.getCenter();
+            bd.targetCenter = target;
             bd.assignedPlayerUuid = playerUuid;
+            bd.orderCreative = creative;
             bd.buildState = BuildStateMachine.TRAVELING;
             bd.retryCount = 0;
-            worker.getNavigation().moveTo(zone.getCenter().getX(), zone.getCenter().getY(), zone.getCenter().getZ(), 0.72);
+            bd.placedIndex = 0;
+            bd.travelTicks = 0;
+            // Drive Villager Brain directly so vanilla schedules don't override navigation
+            worker.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 0.72f, 2));
+            worker.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 0.72);
         }
         return zones.size();
+    }
+
+    /** Finalizes a group order once all linked Builders have finished their assigned zones. */
+    public static void checkOrderComplete(
+        ServerLevel level,
+        Villager leader,
+        UUID orderId,
+        BlueprintEntry bp,
+        BoundingBox fullBox,
+        BlockPos origin,
+        UUID playerUuid
+    ) {
+        LeaderData ld = ((VillagerAccessor) leader).builderMod$getLeaderData();
+        if (!orderId.equals(ld.activeOrderId)) return;
+
+        for (UUID bId : ld.roster) {
+            if (level.getEntity(bId) instanceof Villager other && other.isAlive()) {
+                BuilderData obd = ((VillagerAccessor) other).builderMod$getBuilderData();
+                if (orderId.equals(obd.activeOrderId) && obd.buildState != BuildStateMachine.IDLE && obd.buildState != BuildStateMachine.COMPLETE) {
+                    return;
+                }
+            }
+        }
+
+        if (bp.isFarm() && fullBox != null) {
+            FarmPostPlacementValidator.validateAndRepair(level, fullBox);
+        }
+        ReservationManager.releaseByOrder(level, orderId);
+        ReservationManager.releaseByOwner(level, leader.getUUID());
+        ld.reservedPool.clear();
+        ld.activeOrderId = null;
+        ld.assignedPlayerUuid = null;
+        ld.orderPaused = false;
+
+        if (playerUuid != null && level.getPlayerByUUID(playerUuid) instanceof ServerPlayer player) {
+            player.sendSystemMessage(Component.literal(
+                "Completed " + bp.displayName() + " at " + origin.getX() + " " + origin.getY() + " " + origin.getZ() + "!"
+            ));
+        }
     }
 
     /** Leader death freezes group build, drops reserved & stored materials, and unlinks every Builder simultaneously. */
@@ -1102,11 +1546,7 @@ public final class LeaderDispatchService {
                 BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
                 bd.linkedLeaderUuid = null;
                 if (ld.activeOrderId != null && ld.activeOrderId.equals(bd.activeOrderId)) {
-                    bd.activeOrderId = null;
-                    bd.assignedZone = null;
-                    bd.targetCenter = null;
-                    bd.assignedPlayerUuid = null;
-                    bd.buildState = BuildStateMachine.IDLE;
+                    bd.clearOrder();
                 }
             }
         }
@@ -1125,10 +1565,7 @@ public final class LeaderDispatchService {
             ld.roster.remove(builder.getUUID());
         }
         bd.linkedLeaderUuid = null;
-        bd.activeOrderId = null;
-        bd.assignedZone = null;
-        bd.targetCenter = null;
-        bd.assignedPlayerUuid = null;
+        bd.clearOrder();
         bd.buildState = BuildStateMachine.ABANDONED;
     }
 
@@ -1150,23 +1587,39 @@ public final class LeaderDispatchService {
       path: `${BASE}/ai/BuilderBuildGoal.java`,
       language: 'java',
       category: 'Roster & AI',
-      description: 'Tick-batched, interruption-safe Build AI Goal using explicit states (Traveling → Building → Blocked → Retrying → Complete/Abandoned).',
+      description: 'Real tick-batched Build AI Goal placing blocks bottom-up via Brain WALK_TARGET navigation and completing group orders cleanly.',
       content: `package ${PKG}.ai;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ${PKG}.BuilderVillagerMod;
-import ${PKG}.state.VillagerAccessor;
+import ${PKG}.blueprint.BlueprintEntry;
+import ${PKG}.blueprint.BlueprintRegistry;
+import ${PKG}.blueprint.BlueprintStructureData;
 import ${PKG}.state.BuildStateMachine;
 import ${PKG}.state.BuilderData;
+import ${PKG}.state.LeaderData;
+import ${PKG}.state.VillagerAccessor;
 
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public final class BuilderBuildGoal extends Goal {
     private final Villager villager;
     private int blockedTicks = 0;
+    private UUID cachedOrderId = null;
+    private List<BlueprintStructureData.PlacedBlock> cachedBlocks = null;
 
     public BuilderBuildGoal(Villager villager) {
         this.villager = villager;
@@ -1176,35 +1629,114 @@ public final class BuilderBuildGoal extends Goal {
     @Override
     public boolean canUse() {
         BuilderData bd = ((VillagerAccessor) villager).builderMod$getBuilderData();
-        return bd.activeOrderId != null && bd.buildState != BuildStateMachine.IDLE && bd.buildState != BuildStateMachine.COMPLETE;
+        return bd.activeOrderId != null
+            && bd.buildState != BuildStateMachine.IDLE
+            && bd.buildState != BuildStateMachine.COMPLETE
+            && bd.buildState != BuildStateMachine.ABANDONED;
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return canUse();
+    }
+
+    private List<BlueprintStructureData.PlacedBlock> getBlocksForOrder(BuilderData bd, BlueprintEntry bp) {
+        if (cachedBlocks == null || cachedOrderId == null || !cachedOrderId.equals(bd.activeOrderId)) {
+            cachedOrderId = bd.activeOrderId;
+            cachedBlocks = BlueprintStructureData.buildZonePlacements(bp, bd.orderOrigin, bd.orderFacing, bd.assignedZone);
+        }
+        return cachedBlocks;
     }
 
     @Override
     public void tick() {
-        if (!(villager.level() instanceof ServerLevel)) return;
+        if (!(villager.level() instanceof ServerLevel level)) return;
         BuilderData bd = ((VillagerAccessor) villager).builderMod$getBuilderData();
-        if (bd.targetCenter == null) return;
+        if (bd.activeOrderId == null || bd.targetCenter == null) {
+            cachedBlocks = null;
+            cachedOrderId = null;
+            return;
+        }
 
         switch (bd.buildState) {
             case TRAVELING -> {
-                if (villager.distanceToSqr(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ()) <= 9.0) {
+                bd.travelTicks++;
+                double distSqr = villager.distanceToSqr(
+                    bd.targetCenter.getX() + 0.5,
+                    bd.targetCenter.getY(),
+                    bd.targetCenter.getZ() + 0.5
+                );
+                // Begin building once near the zone center (or after 8s fallback so terrain/fences never deadlock the order)
+                if (distSqr <= 36.0 || bd.travelTicks >= 160) {
+                    villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                    villager.getNavigation().stop();
                     bd.buildState = BuildStateMachine.BUILDING;
-                } else if (villager.getNavigation().isDone()) {
+                } else if (bd.travelTicks % 20 == 1 || villager.getNavigation().isDone()) {
+                    villager.getBrain().setMemory(
+                        MemoryModuleType.WALK_TARGET,
+                        new WalkTarget(bd.targetCenter, 0.72f, 2)
+                    );
                     villager.getNavigation().moveTo(bd.targetCenter.getX(), bd.targetCenter.getY(), bd.targetCenter.getZ(), 0.72);
                 }
             }
             case BUILDING -> {
-                // Place BuilderVillagerMod.BLOCKS_PER_TICK blocks per tick inside bd.assignedZone,
-                // drawing incrementally from the Leader's reservedPool (group) or personal pool (solo).
-                // Upon finishing bd.assignedZone, set COMPLETE and clear activeOrderId.
-                // Run FarmPostPlacementValidator.validateAndRepair(level, fullBox) for farm blueprints.
-                if (bd.assignedZone == null) {
-                    bd.buildState = BuildStateMachine.COMPLETE;
+                villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                if (bd.activeBlueprintId == null || bd.orderOrigin == null || bd.assignedZone == null) {
+                    bd.clearOrder();
+                    cachedBlocks = null;
+                    cachedOrderId = null;
                     return;
                 }
-                int batch = BuilderVillagerMod.BLOCKS_PER_TICK;
-                bd.placedIndex += batch;
-                villager.swing(InteractionHand.MAIN_HAND);
+                Identifier bpId = Identifier.tryParse(bd.activeBlueprintId);
+                Optional<BlueprintEntry> bpOpt = bpId == null ? Optional.empty() : BlueprintRegistry.get(bpId);
+                if (bpOpt.isEmpty()) {
+                    bd.clearOrder();
+                    cachedBlocks = null;
+                    cachedOrderId = null;
+                    return;
+                }
+                BlueprintEntry bp = bpOpt.get();
+                List<BlueprintStructureData.PlacedBlock> blocks = getBlocksForOrder(bd, bp);
+
+                Villager leader = (bd.linkedLeaderUuid != null && level.getEntity(bd.linkedLeaderUuid) instanceof Villager l) ? l : null;
+                LeaderData ld = leader != null ? ((VillagerAccessor) leader).builderMod$getLeaderData() : null;
+
+                int placedThisTick = 0;
+                while (placedThisTick < BuilderVillagerMod.BLOCKS_PER_TICK && bd.placedIndex < blocks.size()) {
+                    BlueprintStructureData.PlacedBlock target = blocks.get(bd.placedIndex);
+                    if (!bd.orderCreative) {
+                        if (ld == null) {
+                            // Foreman is temporarily unloaded — pause cleanly until loaded again
+                            return;
+                        }
+                        ld.consumeFromPool(target.requiredItem());
+                    }
+
+                    BlockPos pos = target.worldPos();
+                    villager.getLookControl().setLookAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    level.setBlock(pos, target.state(), 3);
+                    if (target.state().getBlock() instanceof DoorBlock) {
+                        level.setBlock(pos.above(), target.state().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+                    }
+                    villager.swing(InteractionHand.MAIN_HAND);
+                    bd.placedIndex++;
+                    placedThisTick++;
+                }
+
+                if (bd.placedIndex >= blocks.size()) {
+                    UUID finishedOrder = bd.activeOrderId;
+                    BoundingBox fullBox = bd.fullBox;
+                    BlockPos origin = bd.orderOrigin;
+                    UUID playerUuid = bd.assignedPlayerUuid;
+
+                    bd.clearOrder();
+                    cachedBlocks = null;
+                    cachedOrderId = null;
+
+                    if (leader != null) {
+                        LeaderDispatchService.checkOrderComplete(level, leader, finishedOrder, bp, fullBox, origin, playerUuid);
+                    }
+                }
             }
             case BLOCKED -> {
                 if (++blockedTicks >= 20) {
@@ -1263,20 +1795,20 @@ public final class BuildOrderScreenHandler extends AbstractContainerMenu {
         // Slots 0..26: Foreman 27-slot Material Storage (3x9)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(targetInventory, col + row * 9, 8 + col * 18, 100 + row * 18));
+                this.addSlot(new Slot(targetInventory, col + row * 9, 8 + col * 18, 118 + row * 18));
             }
         }
 
         // Slots 27..53: Player Main Inventory (3x9)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 172 + row * 18));
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 190 + row * 18));
             }
         }
 
         // Slots 54..62: Player Hotbar (1x9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 230));
+            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 248));
         }
     }
 
@@ -1339,7 +1871,9 @@ public final class BuildOrderScreenHandler extends AbstractContainerMenu {
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import ${PKG}.net.ModPayloads;
@@ -1365,10 +1899,42 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
 
     private int blueprintIndex = 0;
     private int directionIndex = 0;
+    private EditBox xInput;
+    private EditBox yInput;
+    private EditBox zInput;
 
     public BuildOrderScreen(BuildOrderScreenHandler handler, Inventory inventory, Component title) {
-        // 176x256 fits all 4 command rows, 27-slot storage, and player inventory cleanly (inventoryLabelY = 256 - 94 = 162)
-        super(handler, inventory, title, 176, 256);
+        // 176x274 fits plan, X/Y/Z coordinate inputs, 3 command rows, 27-slot storage, and player inventory cleanly (inventoryLabelY = 274 - 94 = 180)
+        super(handler, inventory, title, 176, 274);
+    }
+
+    private static EditBox createCoordBox(net.minecraft.client.gui.Font font, int bx, int by, int bw, String label, int initialValue) {
+        EditBox box = new EditBox(font, bx, by, bw, 14, Component.literal(label));
+        box.setMaxLength(7);
+        box.setFilter(s -> s.isEmpty() || s.matches("-?\\\\d{0,7}"));
+        box.setValue(String.valueOf(initialValue));
+        return box;
+    }
+
+    private int parseCoord(EditBox box, int fallback) {
+        if (box == null) return fallback;
+        String raw = box.getValue().trim();
+        if (raw.isEmpty() || raw.equals("-")) return fallback;
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private BlockPos parseTargetOrigin() {
+        BlockPos fallback = (this.minecraft != null && this.minecraft.player != null)
+            ? this.minecraft.player.blockPosition()
+            : BlockPos.ZERO;
+        int tx = parseCoord(xInput, fallback.getX());
+        int ty = Math.max(-64, Math.min(319, parseCoord(yInput, fallback.getY())));
+        int tz = parseCoord(zInput, fallback.getZ());
+        return new BlockPos(tx, ty, tz);
     }
 
     @Override
@@ -1376,6 +1942,10 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         super.init();
         int x = this.leftPos;
         int y = this.topPos;
+
+        BlockPos playerPos = (this.minecraft != null && this.minecraft.player != null)
+            ? this.minecraft.player.blockPosition()
+            : BlockPos.ZERO;
 
         // Row 1: Blueprint selector (exact tiers matching BlueprintRegistry)
         this.addRenderableWidget(
@@ -1385,25 +1955,45 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
             }).bounds(x + 8, y + 18, 160, 16).build()
         );
 
-        // Row 2: Facing direction, Check Site (range + footprint + overlap), Guide Book
+        // Row 2: Target X / Y / Z coordinate inputs + "Here" quick-fill button
+        int prevX = parseCoord(xInput, playerPos.getX());
+        int prevY = parseCoord(yInput, playerPos.getY());
+        int prevZ = parseCoord(zInput, playerPos.getZ());
+        xInput = createCoordBox(this.font, x + 15, y + 37, 34, "X", prevX);
+        yInput = createCoordBox(this.font, x + 59, y + 37, 26, "Y", prevY);
+        zInput = createCoordBox(this.font, x + 95, y + 37, 34, "Z", prevZ);
+        this.addRenderableWidget(xInput);
+        this.addRenderableWidget(yInput);
+        this.addRenderableWidget(zInput);
+
+        this.addRenderableWidget(
+            Button.builder(Component.literal("Here"), btn -> {
+                if (this.minecraft != null && this.minecraft.player != null) {
+                    BlockPos pos = this.minecraft.player.blockPosition();
+                    xInput.setValue(String.valueOf(pos.getX()));
+                    yInput.setValue(String.valueOf(pos.getY()));
+                    zInput.setValue(String.valueOf(pos.getZ()));
+                }
+            }).bounds(x + 132, y + 37, 36, 14).build()
+        );
+
+        // Row 3: Facing direction, Check Site (range + footprint + overlap), Guide Book
         this.addRenderableWidget(
             Button.builder(Component.literal("Dir: " + DIRECTIONS[directionIndex]), btn -> {
                 directionIndex = (directionIndex + 1) % DIRECTIONS.length;
                 btn.setMessage(Component.literal("Dir: " + DIRECTIONS[directionIndex]));
-            }).bounds(x + 8, y + 36, 44, 16).build()
+            }).bounds(x + 8, y + 54, 44, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Check Site"), btn -> {
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
-                        this.menu.entityId,
-                        BLUEPRINT_IDS[blueprintIndex],
-                        this.minecraft.player.blockPosition(),
-                        DIRECTIONS[directionIndex]
-                    ));
-                }
-            }).bounds(x + 55, y + 36, 66, 16).build()
+            Button.builder(Component.literal("Check Site"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.CheckLocationC2S(
+                    this.menu.entityId,
+                    BLUEPRINT_IDS[blueprintIndex],
+                    parseTargetOrigin(),
+                    DIRECTIONS[directionIndex]
+                ))
+            ).bounds(x + 55, y + 54, 66, 16).build()
         );
 
         this.addRenderableWidget(
@@ -1411,49 +2001,47 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
                 if (this.minecraft != null) {
                     this.minecraft.gui.setScreen(new BuilderGuideScreen());
                 }
-            }).bounds(x + 124, y + 36, 44, 16).build()
+            }).bounds(x + 124, y + 54, 44, 16).build()
         );
 
-        // Row 3: Recruit closest Builder, Start Build (Creative-free aware), Cancel & Refund
+        // Row 4: Recruit closest Builder, Start Build (uses typed X/Y/Z & Dir), Cancel & Refund
         this.addRenderableWidget(
             Button.builder(Component.literal("Recruit"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.RecruitNearestC2S(this.menu.entityId))
-            ).bounds(x + 8, y + 54, 46, 16).build()
+            ).bounds(x + 8, y + 72, 46, 16).build()
         );
 
         this.addRenderableWidget(
-            Button.builder(Component.literal("Start Build"), btn -> {
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
-                        this.menu.entityId,
-                        BLUEPRINT_IDS[blueprintIndex],
-                        this.minecraft.player.blockPosition(),
-                        DIRECTIONS[directionIndex]
-                    ));
-                }
-            }).bounds(x + 57, y + 54, 62, 16).build()
+            Button.builder(Component.literal("Start Build"), btn ->
+                ClientPlayNetworking.send(new ModPayloads.StartOrderC2S(
+                    this.menu.entityId,
+                    BLUEPRINT_IDS[blueprintIndex],
+                    parseTargetOrigin(),
+                    DIRECTIONS[directionIndex]
+                ))
+            ).bounds(x + 57, y + 72, 62, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Cancel"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.CancelOrderC2S(this.menu.entityId))
-            ).bounds(x + 122, y + 54, 46, 16).build()
+            ).bounds(x + 122, y + 72, 46, 16).build()
         );
 
-        // Row 4: Materials Checklist (or Creative free status) & Dismiss All crew
+        // Row 5: Materials Checklist (or Creative free status) & Dismiss All crew
         this.addRenderableWidget(
             Button.builder(Component.literal("Materials"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.ShowMaterialsC2S(
                     this.menu.entityId,
                     BLUEPRINT_IDS[blueprintIndex]
                 ))
-            ).bounds(x + 8, y + 72, 80, 16).build()
+            ).bounds(x + 8, y + 90, 80, 16).build()
         );
 
         this.addRenderableWidget(
             Button.builder(Component.literal("Dismiss All"), btn ->
                 ClientPlayNetworking.send(new ModPayloads.DismissCrewC2S(this.menu.entityId))
-            ).bounds(x + 91, y + 72, 77, 16).build()
+            ).bounds(x + 91, y + 90, 77, 16).build()
         );
     }
 
@@ -1469,6 +2057,11 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         graphics.fill(x, y, x + this.imageWidth, y + 3, 0xFFDFB252);
         graphics.outline(x, y, this.imageWidth, this.imageHeight, 0xFF8B7E68);
 
+        // Coordinate labels beside X/Y/Z input boxes
+        graphics.text(this.font, "X", x + 8, y + 40, 0xFF245075, false);
+        graphics.text(this.font, "Y", x + 52, y + 40, 0xFF245075, false);
+        graphics.text(this.font, "Z", x + 88, y + 40, 0xFF245075, false);
+
         // Live storage & mode status header right above the 27-slot Foreman inventory
         int used = this.menu.getOccupiedSlotCount();
         boolean full = this.menu.isStorageFull();
@@ -1477,23 +2070,23 @@ public final class BuildOrderScreen extends AbstractContainerScreen<BuildOrderSc
         String storageLabel = full
             ? "FULL (27/27)" + modeTag
             : "Storage: " + used + "/27" + modeTag;
-        graphics.text(this.font, storageLabel, x + 8, y + 90, full ? 0xFFB23A2A : 0xFF245075, false);
+        graphics.text(this.font, storageLabel, x + 8, y + 108, full ? 0xFFB23A2A : 0xFF245075, false);
 
-        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+100)
+        // Foreman 27-slot Material Storage bevel frames (matches slots 0..26 at x+8, y+118)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 99 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 117 + row * 18);
             }
         }
 
-        // Player Inventory bevel frames (matches 3x9 at y+172 and hotbar at y+230)
+        // Player Inventory bevel frames (matches 3x9 at y+190 and hotbar at y+248)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotFrame(graphics, x + 7 + col * 18, y + 171 + row * 18);
+                drawSlotFrame(graphics, x + 7 + col * 18, y + 189 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotFrame(graphics, x + 7 + col * 18, y + 229);
+            drawSlotFrame(graphics, x + 7 + col * 18, y + 247);
         }
     }
 
@@ -2014,7 +2607,8 @@ public final class ModPayloads {
                 }
                 player.sendSystemMessage(Component.literal(
                     "Site OK: " + bp.displayName() + " (" + box.getXSpan() + "x" + box.getYSpan() + "x" + box.getZSpan()
-                        + ", dir " + payload.direction() + ")" + (player.isCreative() ? " [Creative: free]" : "")
+                        + ") at " + payload.origin().getX() + " " + payload.origin().getY() + " " + payload.origin().getZ()
+                        + " dir " + payload.direction() + (player.isCreative() ? " [Creative: free]" : "")
                 ));
             })
         );
@@ -2128,8 +2722,9 @@ public final class ModPayloads {
                     player.sendSystemMessage(Component.translatable("message.builder_villager.too_far"));
                     return;
                 }
+                Direction facing = parseDirection(payload.direction());
                 BoundingBox box = RotationHelper.computeBoundingBox(
-                    payload.origin(), bp.width(), bp.length(), bp.height(), parseDirection(payload.direction())
+                    payload.origin(), bp.width(), bp.length(), bp.height(), facing
                 );
                 if (ReservationManager.findOverlap(level, box).isPresent()) {
                     player.sendSystemMessage(Component.translatable("message.builder_villager.overlap"));
@@ -2141,13 +2736,15 @@ public final class ModPayloads {
                     return;
                 }
                 int dispatched = LeaderDispatchService.dispatchGroupBuild(
-                    level, leader, bp, box, UUID.randomUUID(), player.getUUID(), creative
+                    level, leader, bp, payload.origin(), facing, box, UUID.randomUUID(), player.getUUID(), creative
                 );
                 if (dispatched == 0) {
                     player.sendSystemMessage(Component.literal("No idle linked Builders are loaded within 32 blocks."));
                 } else {
                     player.sendSystemMessage(Component.literal(
-                        "Started " + bp.displayName() + " with " + dispatched + " Builder(s)"
+                        "Started " + bp.displayName() + " at "
+                            + payload.origin().getX() + " " + payload.origin().getY() + " " + payload.origin().getZ()
+                            + " (dir " + payload.direction() + ") with " + dispatched + " Builder(s)"
                             + (creative ? " [Creative: free]." : ".")
                     ));
                 }
@@ -2168,11 +2765,7 @@ public final class ModPayloads {
                     if (level.getEntity(bId) instanceof Villager builder) {
                         BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
                         if (oldOrder == null || oldOrder.equals(bd.activeOrderId)) {
-                            bd.activeOrderId = null;
-                            bd.assignedZone = null;
-                            bd.targetCenter = null;
-                            bd.assignedPlayerUuid = null;
-                            bd.buildState = BuildStateMachine.IDLE;
+                            bd.clearOrder();
                         }
                     }
                 }

@@ -170,7 +170,8 @@ public final class ModPayloads {
                 }
                 player.sendSystemMessage(Component.literal(
                     "Site OK: " + bp.displayName() + " (" + box.getXSpan() + "x" + box.getYSpan() + "x" + box.getZSpan()
-                        + ", dir " + payload.direction() + ")" + (player.isCreative() ? " [Creative: free]" : "")
+                        + ") at " + payload.origin().getX() + " " + payload.origin().getY() + " " + payload.origin().getZ()
+                        + " dir " + payload.direction() + (player.isCreative() ? " [Creative: free]" : "")
                 ));
             })
         );
@@ -284,8 +285,9 @@ public final class ModPayloads {
                     player.sendSystemMessage(Component.translatable("message.builder_villager.too_far"));
                     return;
                 }
+                Direction facing = parseDirection(payload.direction());
                 BoundingBox box = RotationHelper.computeBoundingBox(
-                    payload.origin(), bp.width(), bp.length(), bp.height(), parseDirection(payload.direction())
+                    payload.origin(), bp.width(), bp.length(), bp.height(), facing
                 );
                 if (ReservationManager.findOverlap(level, box).isPresent()) {
                     player.sendSystemMessage(Component.translatable("message.builder_villager.overlap"));
@@ -297,13 +299,15 @@ public final class ModPayloads {
                     return;
                 }
                 int dispatched = LeaderDispatchService.dispatchGroupBuild(
-                    level, leader, bp, box, UUID.randomUUID(), player.getUUID(), creative
+                    level, leader, bp, payload.origin(), facing, box, UUID.randomUUID(), player.getUUID(), creative
                 );
                 if (dispatched == 0) {
                     player.sendSystemMessage(Component.literal("No idle linked Builders are loaded within 32 blocks."));
                 } else {
                     player.sendSystemMessage(Component.literal(
-                        "Started " + bp.displayName() + " with " + dispatched + " Builder(s)"
+                        "Started " + bp.displayName() + " at "
+                            + payload.origin().getX() + " " + payload.origin().getY() + " " + payload.origin().getZ()
+                            + " (dir " + payload.direction() + ") with " + dispatched + " Builder(s)"
                             + (creative ? " [Creative: free]." : ".")
                     ));
                 }
@@ -324,11 +328,7 @@ public final class ModPayloads {
                     if (level.getEntity(bId) instanceof Villager builder) {
                         BuilderData bd = ((VillagerAccessor) builder).builderMod$getBuilderData();
                         if (oldOrder == null || oldOrder.equals(bd.activeOrderId)) {
-                            bd.activeOrderId = null;
-                            bd.assignedZone = null;
-                            bd.targetCenter = null;
-                            bd.assignedPlayerUuid = null;
-                            bd.buildState = BuildStateMachine.IDLE;
+                            bd.clearOrder();
                         }
                     }
                 }
